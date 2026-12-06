@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Política de Privacidad y Publicidad · TorneoForge</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-badge">🏆</span>
+        <span>TorneoForge</span>
+      </a>
+      <nav class="nav-links">
+        <a class="nav-link" href="index.html">Centro de Ayuda</a>
+        <a class="nav-link active" href="privacy_policy.html">Privacidad y Publicidad</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container container-narrow">
+    <section class="hero">
+      <span class="hero-tag">Legal y Transparencia</span>
+      <h1>Política de Privacidad y Publicidad de TorneoForge</h1>
+      <p>
+        Última actualización: diciembre de 2026 · Responsable: Victor Toro (
+        <a href="mailto:victoromand@gmail.com">victoromand@gmail.com</a>)
+      </p>
+    </section>
+
+    <article class="guide-section">
+      <h2>1. Datos que almacena la aplicación</h2>
+      <p>
+        TorneoForge está diseñada bajo el principio <strong>offline-first</strong>.
+        Tus torneos, nombres de equipos o jugadores, marcadores, horarios y configuraciones
+        se guardan localmente en la memoria interna de tu dispositivo en formato
+        <code>.torneo</code> y archivos JSON locales.
+      </p>
+    </article>
+
+    <article class="guide-section">
+      <h2>2. Sincronización Online opcional (Supabase)</h2>
+      <p>
+        TorneoForge no exige crear cuentas de usuario ni contraseñas personales.
+        Únicamente cuando el organizador presiona <strong>Publicar Online en Vivo</strong>:
+      </p>
+      <ul class="steps">
+        <li>
+          La instantánea pública del torneo (nombre, deporte, participantes, partidos y marcadores)
+          se almacena en <strong>Supabase</strong> asociada a su código identificador (por ejemplo,
+          <code>TF-7K4-9XM</code>) para que seguidores puedan verla en tiempo real.
+        </li>
+        <li>
+          La llave local de creador y el <strong>PIN opcional de organizador</strong> se verifican
+          mediante hash criptográfico SHA-256 en el servidor y nunca se exponen en la copia pública
+          descargada por los seguidores.
+        </li>
+        <li>
+          El creador puede retirar el torneo de la nube en cualquier momento desde
+          <strong>Compartir → Quitar de la nube</strong>.
+        </li>
+      </ul>
+    </article>
+
+    <article class="guide-section">
+      <h2>3. Política de Publicidad Discreta</h2>
+      <p>
+        TorneoForge puede mostrar un <strong>cartel publicitario o de patrocinador discreto</strong>
+        en la parte inferior de la pantalla de inicio durante unos segundos al abrir la app
+        (por ejemplo, espacios de patrocinio local como <em>«Alquila este anuncio»</em>).
+      </p>
+      <ul class="steps">
+        <li><strong>Cero invasión:</strong> no bloquea la pantalla completa ni interrumpe partidos o tablas.</li>
+        <li><strong>Cierre inmediato:</strong> puedes cerrarlo tocando la <code>X</code> o tocando fuera del cartel.</li>
+        <li><strong>Sin rastreo publicitario:</strong> no se utilizan SDKs de redes publicitarias de terceros ni perfiles de comportamiento para anuncios personalizados.</li>
+      </ul>
+    </article>
+
+    <article class="guide-section">
+      <h2>4. Compartir archivos y servidor LAN</h2>
+      <p>
+        Cuando exportas un archivo <code>.torneo</code>, una imagen PNG, un PDF o activas el
+        <strong>Servidor LAN (Wi-Fi / Hotspot)</strong>, los datos viajan únicamente por la aplicación
+        o red local que tú elijas.
+      </p>
+    </article>
+
+    <article class="guide-section">
+      <h2>5. Permisos del dispositivo</h2>
+      <ul class="steps">
+        <li>
+          <strong>Notificaciones y alarmas (<code>POST_NOTIFICATIONS</code>, <code>SCHEDULE_EXACT_ALARM</code>):</strong>
+          se utilizan exclusivamente para recordarte partidos programados, avisar cambios en torneos seguidos
+          y notificar actualizaciones disponibles.
+        </li>
+        <li>
+          <strong>Red / Wi-Fi (<code>INTERNET</code>, <code>ACCESS_NETWORK_STATE</code>, <code>ACCESS_WIFI_STATE</code>):</strong>
+          se utilizan para el servidor local LAN opcional, la sincronización online voluntaria con Supabase
+          y la comprobación de actualizaciones mediante Google Play In-App Updates.
+        </li>
+      </ul>
+    </article>
+
+    <article class="guide-section">
+      <h2>6. Contacto y soporte</h2>
+      <p>
+        Si tienes dudas sobre privacidad, patrocinio de espacios publicitarios o funcionamiento de la app,
+        escríbenos a <a href="mailto:victoromand@gmail.com">victoromand@gmail.com</a> o consulta la
+        <a href="index.html">Guía de Uso y Ayuda</a>.
+      </p>
+    </article>
+
+    <footer>
+      <span>TorneoForge · Documentación oficial</span>
+      <span><a href="index.html">Ir al Centro de Ayuda →</a></span>
+    </footer>
+  </main>
+</body>
+</html>
