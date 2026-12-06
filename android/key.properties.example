@@ -1,0 +1,4 @@
+storePassword=TU_CLAVE_SEGURA
+keyPassword=TU_CLAVE_SEGURA
+keyAlias=upload
+storeFile=../app/upload-keystore.jks

@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Centro de Ayuda y Guía de Uso · TorneoForge</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-badge">🏆</span>
+        <span>TorneoForge</span>
+      </a>
+      <nav class="nav-links">
+        <a class="nav-link active" href="index.html">Centro de Ayuda</a>
+        <a class="nav-link" href="privacy_policy.html">Privacidad y Publicidad</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <span class="hero-tag">Documentación de uso</span>
+      <h1>¿Cómo usar TorneoForge paso a paso?</h1>
+      <p>
+        Guía práctica para organizadores, árbitros y jugadores: crea campeonatos,
+        publica resultados en vivo, comparte tu código o PIN de organizador y exporta reportes.
+      </p>
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input
+          id="help-search"
+          class="search-input"
+          type="search"
+          placeholder="Buscar ayuda: PIN, Suizo, publicar online, LAN, .torneo, notificaciones..."
+          aria-label="Buscar en la documentación"
+        />
+      </div>
+    </section>
+
+    <nav class="toc-grid" aria-label="Índice rápido">
+      <a class="toc-pill" href="#crear-torneo">⚽ Crear torneos y formatos</a>
+      <a class="toc-pill" href="#marcadores">📝 Marcadores, sets y W.O.</a>
+      <a class="toc-pill" href="#horarios">⏰ Horarios y alarmas</a>
+      <a class="toc-pill" href="#online-pin">☁️ Online en vivo y PIN</a>
+      <a class="toc-pill" href="#compartir-offline">📡 .torneo, LAN, PNG y PDF</a>
+      <a class="toc-pill" href="#faq">❓ Preguntas frecuentes</a>
+    </nav>
+
+    <article class="guide-section" id="crear-torneo" data-keywords="crear torneo formato liga eliminacion doble grupos playoffs suizo buchholz deporte sorteo serpenteante">
+      <h2>⚽ 1. Cómo crear un torneo y elegir el formato</h2>
+      <ol class="steps">
+        <li>En la pantalla principal toca el botón <strong>Crear Torneo</strong> (abajo a la derecha).</li>
+        <li>Escribe el nombre del torneo, elige el <strong>Deporte</strong> (Fútbol, Baloncesto, Tenis/Pádel, Voleibol, Ajedrez, eSports o Personalizado) e indica si participan <strong>Equipos</strong> o <strong>Jugadores</strong>.</li>
+        <li>Selecciona el <strong>Formato de competencia</strong> que necesites:</li>
+      </ol>
+
+      <div class="card-grid">
+        <div class="mini-card">
+          <strong>Liga (Todos contra todos)</strong>
+          Ideal para torneos largos. Configura 1 vuelta (solo ida) o 2 vueltas (ida y vuelta).
+        </div>
+        <div class="mini-card">
+          <strong>Eliminación Directa</strong>
+          Llave de octavos, cuartos, semifinal y final. Si el número no es potencia de 2, asigna <code>BYE</code> automáticamente y permite activar partido por el 3er puesto o llaves ida/vuelta.
+        </div>
+        <div class="mini-card">
+          <strong>Doble Eliminación</strong>
+          Quien pierde en Ganadores pasa al cuadro de Perdedores. Incluye <em>Grand Final Reset</em> si el campeón de perdedores gana la primera final.
+        </div>
+        <div class="mini-card">
+          <strong>Grupos + Playoffs</strong>
+          Estilo Mundial/Champions: fase de grupos y luego cruces eliminatorios automáticos con los mejores clasificados.
+        </div>
+        <div class="mini-card">
+          <strong>Sistema Suizo</strong>
+          Rondas dinámicas sin revanchas emparejando rivales de puntaje similar y desempate <em>Buchholz</em> (ideal para ajedrez o torneos grandes).
+        </div>
+      </div>
+
+      <h3>Modos de sorteo</h3>
+      <p>
+        Puedes elegir <strong>Por orden / Cabezas de serie</strong> (respeta tu lista),
+        <strong>Sorteo aleatorio</strong> o <strong>Serpenteante</strong> (equilibra los grupos distribuyendo a los mejores en zigzag).
+      </p>
+      <div class="callout">
+        💡 <strong>Tip:</strong> Mientras no hayas cargado ningún resultado, en la pestaña <strong>Equipos</strong> puedes agregar, quitar o tocar <strong>Re-sortear</strong> el fixture.
+      </div>
+    </article>
+
+    <article class="guide-section" id="marcadores" data-keywords="marcador resultado goles sets anotadores goleadores walkover wo deshacer limpiar cascada">
+      <h2>📝 2. Cargar resultados, sets, goleadores y deshacer errores</h2>
+      <ol class="steps">
+        <li>Entra a tu torneo y toca cualquier partido en la pestaña <strong>Partidos</strong> (también puedes filtrar por <em>Pendientes</em>, <em>Completados</em> o por <em>Jornada</em>).</li>
+        <li>Ingresa los puntos o goles de cada lado. Si el deporte usa <strong>sets</strong> (Tenis, Pádel, Voleibol), ingresa cada parcial y la app calcula automáticamente sets ganados y diferencia.</li>
+        <li>Si necesitas declarar <strong>Walkover (W.O.)</strong>, activa esa opción en el editor para asignar el marcador configurado en Ajustes.</li>
+        <li>Para <strong>goleadores / anotadores</strong>, agrégalos dentro del mismo diálogo del partido; el ranking aparece en la pestaña <strong>Equipos → Goleadores</strong>.</li>
+        <li>¿Te equivocaste en un partido de llaves? Abre el partido y toca <strong>Limpiar resultado</strong>: TorneoForge recalcula y limpia en cascada las rondas siguientes afectadas.</li>
+      </ol>
+    </article>
+
+    <article class="guide-section" id="horarios" data-keywords="horario fecha hora cancha programar jornada alarma recordatorio notificacion antes">
+      <h2>⏰ 3. Programar jornadas completas y alarmas previas</h2>
+      <ol class="steps">
+        <li>En la pestaña <strong>Partidos</strong>, toca el chip <strong>Programar jornada</strong>.</li>
+        <li>Elige la jornada o ronda, la fecha y hora del primer partido, el intervalo entre encuentros (por ejemplo cada 45 o 60 minutos) y cuántas canchas o mesas simultáneas tienes.</li>
+        <li>Pulsa <strong>Aplicar horarios y alarmas</strong>. La app repartirá automáticamente hora y sede en cada partido.</li>
+      </ol>
+      <p>
+        En <strong>Ajustes → Notificaciones y Recordatorios</strong> puedes definir si quieres recibir el aviso
+        <strong>15, 30 o 60 minutos antes</strong> de cada encuentro programado.
+      </p>
+    </article>
+
+    <article class="guide-section" id="online-pin" data-keywords="online supabase vivo publicar pin organizador codigo seguidor desbloquear editar arbitro compartir pin">
+      <h2>☁️ 4. Publicar Online en Vivo y compartir el PIN de Organizador</h2>
+      <p>
+        TorneoForge permite transmitir cualquier torneo por Internet en tiempo real usando únicamente un
+        <strong>código corto</strong> (por ejemplo <code>TF-7K4-9XM</code>), sin exigir cuentas ni contraseñas.
+      </p>
+
+      <h3>A. Cómo publicar tu torneo en la nube</h3>
+      <ol class="steps">
+        <li>Abre tu torneo y ve a la pestaña <strong>Compartir</strong>.</li>
+        <li>Baja hasta la tarjeta <strong>Sincronización Online en Vivo (Supabase)</strong> y pulsa <strong>Publicar Online en Vivo</strong>.</li>
+        <li>
+          Opcionalmente escribe un <strong>PIN de organizador (4 a 8 dígitos)</strong>:
+          <ul class="steps">
+            <li>Si lo dejas <strong>vacío</strong>, solo este teléfono podrá editar marcadores.</li>
+            <li>Si escribes un <strong>PIN</strong> (ej. <code>4820</code>), podrás dárselo a otro árbitro o usarlo en tu segundo teléfono.</li>
+          </ul>
+        </li>
+        <li>A partir de ese momento, cada resultado u horario que guardes se sube automáticamente en segundo plano.</li>
+      </ol>
+
+      <h3>B. Cómo seguir un torneo desde otro teléfono (jugadores y espectadores)</h3>
+      <ol class="steps">
+        <li>En la pantalla de inicio toca el ícono <strong><code>#</code> (Buscar por código)</strong> arriba a la derecha.</li>
+        <li>Escribe el código del torneo (ej. <code>TF-7K4-9XM</code>) y pulsa <strong>Buscar</strong>.</li>
+        <li>Se descargará en modo <strong>Siguiendo en vivo · Solo lectura</strong>. Cada cambio que publique el creador llegará por Realtime y disparará una notificación.</li>
+      </ol>
+
+      <h3>C. Cómo compartir y usar el PIN de organizador en otro dispositivo</h3>
+      <ol class="steps">
+        <li>El creador comparte con el co-organizador dos datos por WhatsApp o en persona: el <strong>código del torneo</strong> (<code>TF-XXX-YYY</code>) y el <strong>PIN</strong>.</li>
+        <li>El segundo árbitro primero busca el torneo por código (<code>#</code>) para abrirlo en vivo.</li>
+        <li>En la barra superior verde/celeste (o en la pestaña <strong>Compartir</strong>) toca <strong>PIN / Desbloquear con PIN</strong> e ingresa los dígitos.</li>
+        <li>Si el PIN es correcto, el torneo se desbloquea en ese dispositivo y ambos árbitros podrán registrar resultados sincronizados.</li>
+      </ol>
+
+      <div class="callout warn">
+        🔐 <strong>Importante sobre seguridad:</strong> nunca publiques el PIN en grupos abiertos de jugadores; compártelo únicamente con árbitros o co-organizadores de confianza. Puedes cambiarlo o quitarlo en cualquier momento desde <strong>Compartir → Cambiar PIN</strong>.
+      </div>
+    </article>
+
+    <article class="guide-section" id="compartir-offline" data-keywords="archivo .torneo lan wifi hotspot qr png imagen pdf tarjeta campeon whatsapp exportar">
+      <h2>📡 5. Compartir sin Internet (.torneo, LAN Wi-Fi, PNG y PDF)</h2>
+      <div class="card-grid">
+        <div class="mini-card">
+          <strong>Archivo <code>.torneo</code> (WhatsApp / Telegram)</strong>
+          Desde <strong>Compartir → Enviar .torneo</strong> envías todo el torneo en un solo archivo. Quien lo toque en su teléfono lo importa directo en TorneoForge.
+        </div>
+        <div class="mini-card">
+          <strong>Servidor LAN con código QR</strong>
+          Enciende <strong>Iniciar Servidor LAN</strong> estando en el mismo Wi-Fi o Zona Wi-Fi (Hotspot). Cualquier persona escanea el QR para ver el torneo en el navegador o descargar el <code>.torneo</code> sin internet.
+        </div>
+        <div class="mini-card">
+          <strong>Imagen PNG y Reporte PDF</strong>
+          En <strong>Tabla / Llaves</strong> puedes exportar una imagen lista para redes o un PDF completo con tabla, calendario y resultados. Al coronarse un ganador, usa <strong>Tarjeta de Campeón</strong>.
+        </div>
+      </div>
+    </article>
+
+    <article class="guide-section" id="faq" data-keywords="faq ayuda respaldo backup json idioma ingles portugues solo lectura no llegan notificaciones">
+      <h2>❓ 6. Respaldos, Idioma y Preguntas Frecuentes (FAQ)</h2>
+
+      <details class="faq" open>
+        <summary>Me aparece un torneo en «Solo lectura», ¿por qué no me deja editar?</summary>
+        <p>
+          Porque lo descargaste con el código público como seguidor (o importaste un archivo <code>.torneo</code> compartido).
+          Si eres co-organizador y el creador activó un PIN, toca <strong>PIN</strong> arriba o en <strong>Compartir → Desbloquear con PIN</strong>.
+          Si prefieres tener una copia propia independiente, usa <strong>Compartir → Duplicar como torneo propio</strong>.
+        </p>
+      </details>
+
+      <details class="faq">
+        <summary>¿Cómo cambio el idioma de la aplicación?</summary>
+        <p>
+          Ve a <strong>Ajustes (engranaje) → Apariencia → Idioma / Language</strong> y elige entre
+          <em>Idioma del dispositivo</em>, <em>Español</em>, <em>English</em> o <em>Português</em>.
+        </p>
+      </details>
+
+      <details class="faq">
+        <summary>¿Cómo hago una copia de seguridad de todos mis torneos?</summary>
+        <p>
+          En <strong>Ajustes → Respaldo completo (.json)</strong> puedes exportar todos tus torneos en un solo archivo
+          y restaurarlos cuando cambies de teléfono.
+        </p>
+      </details>
+
+      <details class="faq">
+        <summary>No me llegan las alarmas de partidos o cambios en vivo</summary>
+        <p>
+          1) Entra a <strong>Ajustes → Notificaciones</strong> y pulsa <strong>Probar alarma / recordatorio</strong> para verificar el permiso de Android.<br />
+          2) Asegúrate de que el partido tenga fecha/hora asignada y que el ahorro de batería agresivo no esté restringiendo TorneoForge.<br />
+          3) En torneos online seguidos, desliza hacia abajo en la pantalla de Inicio para forzar actualización si estuviste sin internet.
+        </p>
+      </details>
+
+      <details class="faq">
+        <summary>¿Cómo vuelvo a ver la guía inicial (Onboarding)?</summary>
+        <p>
+          En <strong>Ajustes → Acerca de y Créditos → Ver guía de bienvenida</strong>.
+        </p>
+      </details>
+    </article>
+
+    <div id="empty-search" class="empty-search">
+      No encontramos secciones que coincidan con tu búsqueda. Prueba con palabras como
+      <code>PIN</code>, <code>Suizo</code>, <code>LAN</code>, <code>.torneo</code> o <code>alarma</code>.
+    </div>
+
+    <footer>
+      <span>TorneoForge · Soporte: <a href="mailto:victoromand@gmail.com">victoromand@gmail.com</a></span>
+      <span><a href="privacy_policy.html">Política de Privacidad y Publicidad →</a></span>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const input = document.getElementById('help-search');
+      const sections = Array.from(document.querySelectorAll('.guide-section'));
+      const empty = document.getElementById('empty-search');
+      if (!input) return;
+
+      input.addEventListener('input', function () {
+        const q = input.value.trim().toLowerCase();
+        let shown = 0;
+        sections.forEach(function (sec) {
+          const hay = (sec.dataset.keywords || '') + ' ' + sec.textContent.toLowerCase();
+          const match = !q || hay.indexOf(q) !== -1;
+          sec.style.display = match ? '' : 'none';
+          if (match) shown++;
+        });
+        empty.style.display = shown === 0 ? 'block' : 'none';
+      });
+    })();
+  </script>
+</body>
+</html>
