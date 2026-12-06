@@ -62,6 +62,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _initHome() async {
     await _loadTournaments();
     unawaited(_syncFollowedOnlineTournaments());
+    unawaited(_refreshRemoteAdBanner());
     _intentSub = FileIntentService.incomingPackages.listen((pkg) {
       _handleIncomingPackage(pkg);
     });
@@ -71,6 +72,14 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     if (widget.settingsController.settings.checkUpdatesOnLaunch && mounted) {
       _checkPlayStoreUpdateSilently();
+    }
+  }
+
+  Future<void> _refreshRemoteAdBanner() async {
+    final remote = await AdBannerService.fetchRemoteBanner();
+    if (!mounted || remote == null || _startupAd == null) return;
+    if (remote.id != _startupAd!.id || remote.title != _startupAd!.title) {
+      setState(() => _startupAd = remote);
     }
   }
 

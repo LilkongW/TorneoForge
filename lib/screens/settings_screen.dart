@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../config/app_links.dart';
 import '../l10n/app_localizations.dart';
 import '../models/app_settings.dart';
 import '../models/sport_config.dart';
@@ -597,6 +599,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     const Divider(height: 1),
                     ListTile(
+                      leading: const Icon(Icons.public_outlined),
+                      title: const Text('Documentación y FAQ online (Web)'),
+                      subtitle: const Text(
+                        'Abre la guía oficial en GitHub Pages en tu navegador',
+                      ),
+                      trailing: const Icon(Icons.open_in_new, size: 18),
+                      onTap: () => _openExternalUrl(AppLinks.helpCenterUrl),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
                       leading: const Icon(Icons.auto_stories_outlined),
                       title: Text(l10n.settingsReplayOnboarding),
                       onTap: () {
@@ -710,6 +722,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
           '• La app puede mostrar un cartel discreto de patrocinio en la parte inferior al iniciar, sin rastreadores publicitarios de terceros.',
         ),
         actions: [
+          TextButton.icon(
+            onPressed: () {
+              Navigator.pop(ctx);
+              _openExternalUrl(AppLinks.privacyPolicyUrl);
+            },
+            icon: const Icon(Icons.open_in_new, size: 16),
+            label: const Text('Ver online'),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Cerrar'),
@@ -717,6 +737,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _openExternalUrl(String rawUrl) async {
+    final uri = Uri.tryParse(rawUrl);
+    if (uri == null) return;
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No se pudo abrir el enlace en el navegador.'),
+        ),
+      );
+    }
   }
 
   String _fmt(double v) =>

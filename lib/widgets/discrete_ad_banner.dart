@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../l10n/app_localizations.dart';
 import '../services/ad_banner_service.dart';
 
@@ -69,26 +70,43 @@ class DiscreteAdSliderState extends State<DiscreteAdSlider>
 
   Future<void> _showSponsorInfo() async {
     _autoHideTimer?.cancel();
+    final targetUrl = widget.item.targetUrl;
+    final hasTargetUrl = targetUrl != null && targetUrl.isNotEmpty;
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(widget.item.title),
         content: Text(
-          '${widget.item.subtitle}.\n\nSi deseas anunciar tu torneo, cancha o marca aquí, escribe a:\n${widget.item.contactEmail}',
+          hasTargetUrl
+              ? '${widget.item.subtitle}.\n\nSitio: $targetUrl\nContacto: ${widget.item.contactEmail}'
+              : '${widget.item.subtitle}.\n\nSi deseas anunciar tu torneo, cancha o marca aquí, escribe a:\n${widget.item.contactEmail}',
         ),
         actions: [
-          TextButton(
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: widget.item.contactEmail));
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Correo ${widget.item.contactEmail} copiado'),
-                ),
-              );
-            },
-            child: const Text('Copiar correo'),
-          ),
+          if (hasTargetUrl)
+            TextButton.icon(
+              onPressed: () async {
+                final uri = Uri.tryParse(targetUrl);
+                if (uri != null) {
+                  await launchUrl(uri, mode: LaunchMode.externalApplication);
+                }
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+              icon: const Icon(Icons.open_in_new, size: 16),
+              label: const Text('Visitar enlace'),
+            )
+          else
+            TextButton(
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: widget.item.contactEmail));
+                Navigator.pop(ctx);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Correo ${widget.item.contactEmail} copiado'),
+                  ),
+                );
+              },
+              child: const Text('Copiar correo'),
+            ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Cerrar'),

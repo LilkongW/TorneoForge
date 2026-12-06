@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../config/app_links.dart';
 
 class _HelpTopic {
   final IconData icon;
@@ -105,6 +107,13 @@ class _HelpGuideScreenState extends State<HelpGuideScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Ayuda y Guía de Uso'),
+        actions: [
+          IconButton(
+            tooltip: 'Abrir guía completa en la web',
+            onPressed: _openWebGuide,
+            icon: const Icon(Icons.open_in_browser),
+          ),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -167,5 +176,17 @@ class _HelpGuideScreenState extends State<HelpGuideScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _openWebGuide() async {
+    final uri = Uri.parse(AppLinks.helpCenterUrl);
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No se pudo abrir el navegador en este dispositivo.'),
+        ),
+      );
+    }
   }
 }

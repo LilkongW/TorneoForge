@@ -284,3 +284,45 @@ begin
     alter publication supabase_realtime add table public.online_tournaments;
   end if;
 end $$;
+
+-- 9. Remote discrete sponsor banners (managed directly in Supabase Table Editor)
+create table if not exists public.sponsored_banners (
+  id text primary key,
+  badge text not null default 'PATROCINADO',
+  title text not null,
+  subtitle text not null,
+  contact_email text not null default 'victoromand@gmail.com',
+  target_url text,
+  is_active boolean not null default true,
+  priority int not null default 0,
+  starts_at timestamptz,
+  ends_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.sponsored_banners enable row level security;
+
+drop policy if exists "Public read active sponsored_banners" on public.sponsored_banners;
+create policy "Public read active sponsored_banners"
+  on public.sponsored_banners
+  for select
+  to anon, authenticated
+  using (
+    is_active = true
+    and (starts_at is null or starts_at <= now())
+    and (ends_at is null or ends_at >= now())
+  );
+
+grant select on public.sponsored_banners to anon, authenticated;
+
+-- Optional example sponsor row (uncomment or edit in Table Editor when renting the space):
+-- insert into public.sponsored_banners (id, badge, title, subtitle, contact_email, target_url, priority)
+-- values (
+--   'club_ejemplo',
+--   'PATROCINADO',
+--   'Canchas El Parque',
+--   'Reserva tu cancha nocturna con 15% de descuento',
+--   'victoromand@gmail.com',
+--   'https://lilkongw.github.io/TorneoForge/',
+--   10
+-- ) on conflict (id) do nothing;

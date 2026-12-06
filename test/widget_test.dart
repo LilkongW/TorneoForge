@@ -325,4 +325,39 @@ void main() {
     );
     expect(find.text('Crear torneos y elegir formato'), findsNothing);
   });
+
+  testWidgets('AdBannerService loads remote sponsor banner cleanly', (
+    WidgetTester tester,
+  ) async {
+    AdBannerService.resetSessionForTest();
+    addTearDown(AdBannerService.resetSessionForTest);
+
+    AdBannerService.remoteFetcherOverride = () async => AdBannerItem.fromJson({
+      'id': 'sponsor_cancha',
+      'badge': 'PATROCINADO',
+      'title': 'Complejo Deportivo Norte',
+      'subtitle': '20% DTO reservando por TorneoForge',
+      'contact_email': 'contacto@norte.example',
+      'target_url': 'https://lilkongw.github.io/TorneoForge/',
+    });
+
+    await tester.pumpWidget(
+      TorneoForgeApp(
+        repository: _InMemoryTestRepository(),
+        settingsController: _InMemorySettingsController(),
+        activityFeedController: _InMemoryActivityFeedController(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Complejo Deportivo Norte'), findsOneWidget);
+    expect(find.text('PATROCINADO'), findsOneWidget);
+
+    await tester.tap(find.text('Complejo Deportivo Norte'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Visitar enlace'), findsOneWidget);
+    await tester.tap(find.text('Cerrar'));
+    await tester.pumpAndSettle();
+  });
 }
