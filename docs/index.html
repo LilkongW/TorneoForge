@@ -3,155 +3,305 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Centro de Ayuda y Guía de Uso · TorneoForge</title>
+  <meta name="theme-color" content="#10b981" />
+  <title>TorneoForge · Organiza Torneos Deportivos Offline y en Vivo</title>
+  <meta
+    name="description"
+    content="Crea ligas, eliminatorias, doble eliminación, grupos + playoffs y sistema suizo para Fútbol, Básquet, Vóley, Tenis/Pádel, Ajedrez, eSports y más. Offline-first con sync en vivo."
+  />
+  <meta property="og:title" content="TorneoForge · Organiza Torneos en Segundos" />
+  <meta
+    property="og:description"
+    content="App Android para organizar campeonatos sin cuentas: marcadores rápidos, llaves interactivas, servidor LAN QR, PNG, PDF y sincronización en vivo con PIN."
+  />
+  <meta property="og:image" content="assets/app_icon.png" />
+  <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <link rel="apple-touch-icon" href="assets/app_icon.png" />
   <link rel="stylesheet" href="styles.css" />
+  <script>
+    (function () {
+      var saved = localStorage.getItem('tf_theme');
+      if (saved === 'light' || saved === 'dark') {
+        document.documentElement.setAttribute('data-theme', saved);
+      }
+    })();
+  </script>
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="index.html">
-        <span class="brand-badge">🏆</span>
+        <img class="brand-logo" src="assets/app_icon.png" alt="Logo TorneoForge" />
         <span>TorneoForge</span>
       </a>
-      <nav class="nav-links">
-        <a class="nav-link active" href="index.html">Centro de Ayuda</a>
-        <a class="nav-link" href="privacy_policy.html">Privacidad y Publicidad</a>
-      </nav>
+      <div class="nav-group">
+        <nav class="nav-links">
+          <a class="nav-link active" href="#inicio">Inicio</a>
+          <a class="nav-link" href="#deportes">Deportes</a>
+          <a class="nav-link" href="#guia">Guía de Uso</a>
+          <a class="nav-link" href="privacy_policy.html">Privacidad</a>
+        </nav>
+        <button
+          id="theme-toggle"
+          class="theme-toggle"
+          type="button"
+          title="Cambiar tema claro/oscuro"
+          aria-label="Cambiar tema"
+        >🌙</button>
+      </div>
     </div>
   </header>
 
-  <main class="container">
-    <section class="hero">
-      <span class="hero-tag">Documentación de uso</span>
-      <h1>¿Cómo usar TorneoForge paso a paso?</h1>
-      <p>
-        Guía práctica para organizadores, árbitros y jugadores: crea campeonatos,
-        publica resultados en vivo, comparte tu código o PIN de organizador y exporta reportes.
-      </p>
+  <main class="container" id="inicio">
+    <section class="landing-hero">
+      <div>
+        <span class="hero-tag">Offline-First · Sync Online por Código · Android</span>
+        <h1>
+          Organiza cualquier torneo en segundos,
+          <span class="gradient-text">sin cuentas ni enredos.</span>
+        </h1>
+        <p class="lead">
+          Diseñado para canchas, clubes, ligas locales, colegios y eventos de eSports.
+          Anota resultados al instante, sigue tablas y llaves en tiempo real con código o
+          comparte todo sin internet mediante archivo <code>.torneo</code>, LAN con QR, PNG y PDF.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#guia">Explorar guía paso a paso</a>
+          <a class="btn btn-secondary" href="#deportes">Ver deportes y reglas</a>
+        </div>
+        <div class="hero-metrics">
+          <div class="metric-item">
+            <strong>8+ Deportes</strong>
+            <span>Reglas nativas y custom</span>
+          </div>
+          <div class="metric-item">
+            <strong>5 Formatos</strong>
+            <span>Liga, K.O., Doble, Suizo</span>
+          </div>
+          <div class="metric-item">
+            <strong>Multi-Árbitro</strong>
+            <span>PIN + merge seguro</span>
+          </div>
+          <div class="metric-item">
+            <strong>Cero Cuentas</strong>
+            <span>Privado en tu teléfono</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="phone-stage">
+        <div class="phone-sport-pills" aria-label="Probar deporte en vista previa">
+          <button class="sport-chip-btn active" type="button" data-sport="football">⚽ Fútbol</button>
+          <button class="sport-chip-btn" type="button" data-sport="basketball">🏀 Básquet</button>
+          <button class="sport-chip-btn" type="button" data-sport="volleyball">🏐 Vóley</button>
+          <button class="sport-chip-btn" type="button" data-sport="chess">♟ Ajedrez</button>
+        </div>
+
+        <div class="phone-shell" aria-label="Vista previa interactiva de TorneoForge">
+          <div class="phone-notch"></div>
+          <div class="phone-appbar">
+            <div class="phone-title-wrap">
+              <div id="mock-title" class="phone-title">Copa Relámpago 2026</div>
+              <div id="mock-sub" class="phone-sub">Fútbol / Futsal · Grupos + Playoffs · TF-7K4-9XM</div>
+            </div>
+            <span class="phone-live-pill">● LIVE</span>
+          </div>
+
+          <div class="phone-tabs" role="tablist">
+            <button class="phone-tab active" type="button" data-tab="matches">Partidos</button>
+            <button class="phone-tab" type="button" data-tab="standings">Tabla</button>
+            <button class="phone-tab" type="button" data-tab="bracket">Llaves</button>
+          </div>
+
+          <div id="phone-body" class="phone-body"></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="section-head" id="deportes">
+      <div>
+        <h2>Deportes listos y reglas inteligentes</h2>
+        <p>Cada disciplina trae su sistema de marcadores, W.O. oficial y criterios de desempate.</p>
+      </div>
+    </div>
+
+    <section class="sports-grid">
+      <article class="sport-card" style="--sport-color: #10b981;">
+        <div class="sport-card-top">
+          <span class="sport-badge"><span class="sport-dot"></span>Fútbol / Futsal</span>
+          <span class="sport-unit">Goles</span>
+        </div>
+        <p>V:3 / E:1 / D:0, tabla de goleadores con autocompletado por equipo y soporte para llaves Ida/Vuelta.</p>
+      </article>
+
+      <article class="sport-card" style="--sport-color: #f97316;">
+        <div class="sport-card-top">
+          <span class="sport-badge"><span class="sport-dot"></span>Básquetbol</span>
+          <span class="sport-unit">Puntos</span>
+        </div>
+        <p>Entrada rápida con botones <code>+2</code>, <code>+3</code>, <code>+10</code> o teclado, W.O. 20-0 (0 pts al ausente) y desempate H2H transitivo.</p>
+      </article>
+
+      <article class="sport-card" style="--sport-color: #84cc16;">
+        <div class="sport-card-top">
+          <span class="sport-badge"><span class="sport-dot"></span>Tenis / Pádel</span>
+          <span class="sport-unit">Juegos / Sets</span>
+        </div>
+        <p>Al mejor de 3 o 5 sets, atajos rápidos (4/6/7/10), Super Tiebreak en set decisivo y diferencia de sets.</p>
+      </article>
+
+      <article class="sport-card" style="--sport-color: #06b6d4;">
+        <div class="sport-card-top">
+          <span class="sport-badge"><span class="sport-dot"></span>Vóley</span>
+          <span class="sport-unit">Puntos / Sets</span>
+        </div>
+        <p>Reparto oficial 3 pts (3-0 / 3-1) y 2-1 pts (3-2), sets rápidos a 25/15 pts y W.O. reglamentario 25-0.</p>
+      </article>
+
+      <article class="sport-card" style="--sport-color: #a855f7;">
+        <div class="sport-card-top">
+          <span class="sport-badge"><span class="sport-dot"></span>Ajedrez</span>
+          <span class="sport-unit">1 / ½ / 0</span>
+        </div>
+        <p>Alternancia automática Blancas/Negras, Suizo estilo Dutch, retiros sin borrar historial, Buchholz y Sonneborn-Berger.</p>
+      </article>
+
+      <article class="sport-card" style="--sport-color: #ec4899;">
+        <div class="sport-card-top">
+          <span class="sport-badge"><span class="sport-dot"></span>Tenis de Mesa</span>
+          <span class="sport-unit">Sets a 11</span>
+        </div>
+        <p>Modo por sets a 11 puntos al mejor de 5 (o configurable), atajos instantáneos y W.O. 11-0.</p>
+      </article>
+
+      <article class="sport-card" style="--sport-color: #6366f1;">
+        <div class="sport-card-top">
+          <span class="sport-badge"><span class="sport-dot"></span>eSports / Gaming</span>
+          <span class="sport-unit">Mapas</span>
+        </div>
+        <p>Doble Eliminación completa con cuadro de Perdedores, líneas conectoras reales y Gran Final con Reset.</p>
+      </article>
+
+      <article class="sport-card" style="--sport-color: #ef4444;">
+        <div class="sport-card-top">
+          <span class="sport-badge"><span class="sport-dot"></span>Béisbol / Personalizado</span>
+          <span class="sport-unit">A medida</span>
+        </div>
+        <p>Carreras con incrementos rápidos o crea tus propias reglas, puntos, desempates priorizados y guárdalas como plantilla.</p>
+      </article>
+    </section>
+
+    <div class="section-head" id="guia">
+      <div>
+        <h2>Centro de Ayuda y Guía de Uso</h2>
+        <p>Todo lo que necesitas para dirigir tu campeonato de principio a fin.</p>
+      </div>
+    </div>
+
+    <section class="search-bar-panel">
       <div class="search-wrap">
         <span class="search-icon">🔍</span>
         <input
           id="help-search"
           class="search-input"
           type="search"
-          placeholder="Buscar ayuda: PIN, Suizo, publicar online, LAN, .torneo, notificaciones..."
+          placeholder="Buscar ayuda: PIN, Suizo, Vóley, Básquet, Ida y Vuelta, Agenda, LAN, .torneo..."
           aria-label="Buscar en la documentación"
         />
       </div>
+
+      <nav class="toc-grid" aria-label="Índice rápido">
+        <a class="toc-pill" href="#crear-torneo">⚽ 1. Crear torneos y formatos</a>
+        <a class="toc-pill" href="#marcadores">📝 2. Marcadores rápidos y W.O.</a>
+        <a class="toc-pill" href="#horarios">⏰ 3. Agenda, horarios y choques</a>
+        <a class="toc-pill" href="#online-pin">☁️ 4. Online en vivo y PIN</a>
+        <a class="toc-pill" href="#compartir-offline">📡 5. .torneo, LAN, PNG y PDF</a>
+        <a class="toc-pill" href="#faq">❓ 6. Respaldos y FAQ</a>
+      </nav>
     </section>
 
-    <nav class="toc-grid" aria-label="Índice rápido">
-      <a class="toc-pill" href="#crear-torneo">⚽ Crear torneos y formatos</a>
-      <a class="toc-pill" href="#marcadores">📝 Marcadores, sets y W.O.</a>
-      <a class="toc-pill" href="#horarios">⏰ Horarios y alarmas</a>
-      <a class="toc-pill" href="#online-pin">☁️ Online en vivo y PIN</a>
-      <a class="toc-pill" href="#compartir-offline">📡 .torneo, LAN, PNG y PDF</a>
-      <a class="toc-pill" href="#faq">❓ Preguntas frecuentes</a>
-    </nav>
-
-    <article class="guide-section" id="crear-torneo" data-keywords="crear torneo formato liga eliminacion doble grupos playoffs suizo buchholz deporte sorteo serpenteante">
-      <h2>⚽ 1. Cómo crear un torneo y elegir el formato</h2>
+    <article class="guide-section" id="crear-torneo" data-keywords="crear torneo formato liga eliminacion doble grupos playoffs suizo buchholz deporte sorteo serpenteante desempate orden prioridad beisbol">
+      <h2>⚽ 1. Cómo crear un torneo, ordenar desempates y elegir formato</h2>
       <ol class="steps">
-        <li>En la pantalla principal toca el botón <strong>Crear Torneo</strong> (abajo a la derecha).</li>
-        <li>Escribe el nombre del torneo, elige el <strong>Deporte</strong> (Fútbol, Baloncesto, Tenis/Pádel, Voleibol, Ajedrez, eSports o Personalizado) e indica si participan <strong>Equipos</strong> o <strong>Jugadores</strong>.</li>
-        <li>Selecciona el <strong>Formato de competencia</strong> que necesites:</li>
+        <li>En la pantalla principal toca <strong>Crear Torneo</strong> (abajo a la derecha).</li>
+        <li>Escribe el nombre del torneo, elige el <strong>Deporte</strong> (Fútbol, Básquetbol, Tenis/Pádel, Vóley, Ajedrez, Tenis de Mesa, eSports, Béisbol o Personalizado) y define si compiten <strong>Equipos</strong> o <strong>Jugadores</strong>.</li>
+        <li>En <strong>Personalizar reglas</strong> puedes ajustar puntos por victoria/empate/derrota, puntuación Vóley 3-2, Super Tiebreak y <strong>reordenar con ↑↓ la prioridad de los criterios de desempate</strong>.</li>
+        <li>Selecciona el <strong>Formato de competencia</strong> (la app muestra una vista previa y valida que el número de equipos y grupos sea coherente antes de crear):</li>
       </ol>
 
       <div class="card-grid">
         <div class="mini-card">
           <strong>Liga (Todos contra todos)</strong>
-          Ideal para torneos largos. Configura 1 vuelta (solo ida) o 2 vueltas (ida y vuelta).
+          Ideal para torneos regulares. Configura de 1 a 4 vueltas y consulta tabla con <code>GF</code>, <code>GC</code>, <code>DIF</code> y racha reciente.
         </div>
         <div class="mini-card">
           <strong>Eliminación Directa</strong>
-          Llave de octavos, cuartos, semifinal y final. Si el número no es potencia de 2, asigna <code>BYE</code> automáticamente y permite activar partido por el 3er puesto o llaves ida/vuelta.
+          Llaves automáticas con <code>BYE</code> para cabezas de serie, 3er puesto opcional, líneas conectoras reales y soporte de <strong>Ida y Vuelta</strong>.
         </div>
         <div class="mini-card">
           <strong>Doble Eliminación</strong>
-          Quien pierde en Ganadores pasa al cuadro de Perdedores. Incluye <em>Grand Final Reset</em> si el campeón de perdedores gana la primera final.
+          Cuadro de Ganadores y Perdedores con etiquetas de origen (<code>Gan.</code> / <code>Perd.</code>) y <em>Gran Final con Desempate (Reset)</em>.
         </div>
         <div class="mini-card">
           <strong>Grupos + Playoffs</strong>
-          Estilo Mundial/Champions: fase de grupos y luego cruces eliminatorios automáticos con los mejores clasificados.
+          Fase de grupos + cruces finales automáticos. Si editas un partido de grupos tras generar llaves, la app te avisa para <strong>Regenerar</strong>.
         </div>
         <div class="mini-card">
           <strong>Sistema Suizo</strong>
-          Rondas dinámicas sin revanchas emparejando rivales de puntaje similar y desempate <em>Buchholz</em> (ideal para ajedrez o torneos grandes).
+          Emparejamiento estilo Dutch (mitad superior vs inferior), balanceo de Blancas/Negras en Ajedrez, Buchholz ajustado por BYE y Sonneborn-Berger.
         </div>
       </div>
 
-      <h3>Modos de sorteo</h3>
-      <p>
-        Puedes elegir <strong>Por orden / Cabezas de serie</strong> (respeta tu lista),
-        <strong>Sorteo aleatorio</strong> o <strong>Serpenteante</strong> (equilibra los grupos distribuyendo a los mejores en zigzag).
-      </p>
       <div class="callout">
-        💡 <strong>Tip:</strong> Mientras no hayas cargado ningún resultado, en la pestaña <strong>Equipos</strong> puedes agregar, quitar o tocar <strong>Re-sortear</strong> el fixture.
+        💡 <strong>Tip antes de iniciar:</strong> Mientras no haya partidos jugados, en la pestaña <strong>Equipos</strong> puedes agregar/quitar participantes, <strong>Re-sortear</strong> o <strong>Intercambiar grupos</strong> manualmente. Durante el torneo también puedes tocar cualquier participante para ver su ficha o <strong>Retirarlo</strong> sin perder su historial.
       </div>
     </article>
 
-    <article class="guide-section" id="marcadores" data-keywords="marcador resultado goles sets anotadores goleadores walkover wo deshacer limpiar cascada">
-      <h2>📝 2. Cargar resultados, sets, goleadores y deshacer errores</h2>
+    <article class="guide-section" id="marcadores" data-keywords="marcador resultado goles sets anotadores goleadores walkover wo deshacer limpiar cascada teclado rapido basquet voley ida vuelta ajedrez blancas negras">
+      <h2>📝 2. Marcadores rápidos, sets, Ida/Vuelta y W.O.</h2>
       <ol class="steps">
-        <li>Entra a tu torneo y toca cualquier partido en la pestaña <strong>Partidos</strong> (también puedes filtrar por <em>Pendientes</em>, <em>Completados</em> o por <em>Jornada</em>).</li>
-        <li>Ingresa los puntos o goles de cada lado. Si el deporte usa <strong>sets</strong> (Tenis, Pádel, Voleibol), ingresa cada parcial y la app calcula automáticamente sets ganados y diferencia.</li>
-        <li>Si necesitas declarar <strong>Walkover (W.O.)</strong>, activa esa opción en el editor para asignar el marcador configurado en Ajustes.</li>
-        <li>Para <strong>goleadores / anotadores</strong>, agrégalos dentro del mismo diálogo del partido; el ranking aparece en la pestaña <strong>Equipos → Goleadores</strong>.</li>
-        <li>¿Te equivocaste en un partido de llaves? Abre el partido y toca <strong>Limpiar resultado</strong>: TorneoForge recalcula y limpia en cascada las rondas siguientes afectadas.</li>
+        <li>Entra al torneo y toca cualquier partido en <strong>Partidos</strong> o directamente en el cuadro de <strong>Llaves</strong>.</li>
+        <li><strong>Captura sin fricción:</strong> toca directamente cualquier número para escribir con el teclado numérico, o usa botones rápidos (<code>+2</code>, <code>+3</code>, <code>+10</code> en Básquet; atajos <code>25</code>, <code>15</code>, <code>11</code>, <code>6</code>, <code>7</code>, <code>10</code> en sets).</li>
+        <li><strong>Ida y Vuelta parcial:</strong> en llaves a dos partidos puedes activar <em>«Solo se jugó la Ida»</em> para guardar el marcador de ida sin cerrar ni avanzar la llave todavía.</li>
+        <li><strong>Walkover (W.O.) reglamentario:</strong> aplica el marcador oficial de cada deporte (ej. <code>20-0</code> en Básquet con <code>0 pts</code> al ausente, <code>25-0</code> en Vóley, <code>11-0</code> en Ping-Pong, <code>6-0</code> en Tenis).</li>
+        <li><strong>Goleadores / Anotadores / MVP:</strong> selecciona nombres con un toque desde los jugadores ya cargados en ese equipo y recibe aviso si superan el marcador.</li>
+        <li>Usa <strong>Guardar y sig.</strong> para pasar al próximo partido pendiente sin volver atrás, o <strong>Limpiar / Reabrir</strong> para corregir en cascada.</li>
       </ol>
     </article>
 
-    <article class="guide-section" id="horarios" data-keywords="horario fecha hora cancha programar jornada alarma recordatorio notificacion antes">
-      <h2>⏰ 3. Programar jornadas completas y alarmas previas</h2>
+    <article class="guide-section" id="horarios" data-keywords="horario fecha hora cancha programar jornada alarma recordatorio notificacion antes agenda choque conflicto">
+      <h2>⏰ 3. Agenda, horarios por jornada y alertas de choque</h2>
       <ol class="steps">
-        <li>En la pestaña <strong>Partidos</strong>, toca el chip <strong>Programar jornada</strong>.</li>
-        <li>Elige la jornada o ronda, la fecha y hora del primer partido, el intervalo entre encuentros (por ejemplo cada 45 o 60 minutos) y cuántas canchas o mesas simultáneas tienes.</li>
-        <li>Pulsa <strong>Aplicar horarios y alarmas</strong>. La app repartirá automáticamente hora y sede en cada partido.</li>
+        <li>En la pestaña <strong>Partidos</strong>, usa el chip <strong>Actual</strong> para saltar directo a la jornada en curso o cambia al filtro <strong>Agenda</strong> para ver los partidos ordenados cronológicamente.</li>
+        <li>Toca <strong>Programar jornada</strong> para asignar fecha, hora inicial, intervalo y hasta <strong>8 canchas o mesas simultáneas</strong> (con opción de aplicar solo a partidos sin horario).</li>
+        <li>En llaves a Ida y Vuelta puedes programar fecha y sede independientes tanto para la <strong>Ida</strong> como para la <strong>Vuelta</strong>, cada una con su propia alarma.</li>
+        <li>Si dos partidos pendientes quedan programados en la misma cancha con menos de 45 minutos de diferencia, TorneoForge muestra una <strong>alerta automática de choque de horario</strong>.</li>
       </ol>
-      <p>
-        En <strong>Ajustes → Notificaciones y Recordatorios</strong> puedes definir si quieres recibir el aviso
-        <strong>15, 30 o 60 minutos antes</strong> de cada encuentro programado.
-      </p>
     </article>
 
-    <article class="guide-section" id="online-pin" data-keywords="online supabase vivo publicar pin organizador codigo seguidor desbloquear editar arbitro compartir pin">
-      <h2>☁️ 4. Publicar Online en Vivo y compartir el PIN de Organizador</h2>
+    <article class="guide-section" id="online-pin" data-keywords="online supabase vivo publicar pin organizador codigo seguidor desbloquear editar arbitro compartir pin concurrencia merge offline">
+      <h2>☁️ 4. Publicar Online en Vivo y co-organizar con PIN</h2>
       <p>
-        TorneoForge permite transmitir cualquier torneo por Internet en tiempo real usando únicamente un
-        <strong>código corto</strong> (por ejemplo <code>TF-7K4-9XM</code>), sin exigir cuentas ni contraseñas.
+        Transmite cualquier campeonato en tiempo real con un código corto (ej. <code>TF-7K4-9XM</code>),
+        sin crear cuentas. Si hay cortes de señal en la cancha, los cambios quedan pendientes y se sincronizan al recuperar conexión.
       </p>
 
-      <h3>A. Cómo publicar tu torneo en la nube</h3>
+      <h3>A. Publicar tu torneo y activar PIN</h3>
       <ol class="steps">
-        <li>Abre tu torneo y ve a la pestaña <strong>Compartir</strong>.</li>
-        <li>Baja hasta la tarjeta <strong>Sincronización Online en Vivo (Supabase)</strong> y pulsa <strong>Publicar Online en Vivo</strong>.</li>
-        <li>
-          Opcionalmente escribe un <strong>PIN de organizador (4 a 8 dígitos)</strong>:
-          <ul class="steps">
-            <li>Si lo dejas <strong>vacío</strong>, solo este teléfono podrá editar marcadores.</li>
-            <li>Si escribes un <strong>PIN</strong> (ej. <code>4820</code>), podrás dárselo a otro árbitro o usarlo en tu segundo teléfono.</li>
-          </ul>
-        </li>
-        <li>A partir de ese momento, cada resultado u horario que guardes se sube automáticamente en segundo plano.</li>
+        <li>Ve a la pestaña <strong>Compartir → Sincronización Online en Vivo (Supabase)</strong> y pulsa <strong>Publicar Online en Vivo</strong>.</li>
+        <li>Define un <strong>PIN opcional (4 a 8 dígitos)</strong> si deseas que otros árbitros o dispositivos también registren resultados.</li>
+        <li><strong>Edición simultánea segura:</strong> si dos árbitros con el PIN anotan partidos de distintas canchas al mismo tiempo, la app fusiona automáticamente ambos cambios antes de subirlos para no pisar resultados.</li>
       </ol>
 
-      <h3>B. Cómo seguir un torneo desde otro teléfono (jugadores y espectadores)</h3>
+      <h3>B. Seguir en vivo o desbloquear como árbitro</h3>
       <ol class="steps">
-        <li>En la pantalla de inicio toca el ícono <strong><code>#</code> (Buscar por código)</strong> arriba a la derecha.</li>
-        <li>Escribe el código del torneo (ej. <code>TF-7K4-9XM</code>) y pulsa <strong>Buscar</strong>.</li>
-        <li>Se descargará en modo <strong>Siguiendo en vivo · Solo lectura</strong>. Cada cambio que publique el creador llegará por Realtime y disparará una notificación.</li>
-      </ol>
-
-      <h3>C. Cómo compartir y usar el PIN de organizador en otro dispositivo</h3>
-      <ol class="steps">
-        <li>El creador comparte con el co-organizador dos datos por WhatsApp o en persona: el <strong>código del torneo</strong> (<code>TF-XXX-YYY</code>) y el <strong>PIN</strong>.</li>
-        <li>El segundo árbitro primero busca el torneo por código (<code>#</code>) para abrirlo en vivo.</li>
-        <li>En la barra superior verde/celeste (o en la pestaña <strong>Compartir</strong>) toca <strong>PIN / Desbloquear con PIN</strong> e ingresa los dígitos.</li>
-        <li>Si el PIN es correcto, el torneo se desbloquea en ese dispositivo y ambos árbitros podrán registrar resultados sincronizados.</li>
+        <li>En Inicio toca <strong><code>#</code> (Ver torneo por código)</strong> e ingresa el código público (<code>TF-XXX-YYY</code>).</li>
+        <li>Los jugadores lo verán en modo <strong>Siguiendo en vivo · Solo lectura</strong> con notificaciones en tiempo real.</li>
+        <li>Un co-organizador puede tocar <strong>PIN</strong> arriba e ingresar los dígitos para habilitar edición en su dispositivo.</li>
       </ol>
 
       <div class="callout warn">
-        🔐 <strong>Importante sobre seguridad:</strong> nunca publiques el PIN en grupos abiertos de jugadores; compártelo únicamente con árbitros o co-organizadores de confianza. Puedes cambiarlo o quitarlo en cualquier momento desde <strong>Compartir → Cambiar PIN</strong>.
+        🔐 <strong>Seguridad:</strong> comparte el PIN únicamente con árbitros o co-organizadores de confianza. Puedes cambiarlo o quitarlo cuando quieras desde <strong>Compartir → Cambiar PIN</strong>.
       </div>
     </article>
 
@@ -160,93 +310,298 @@
       <div class="card-grid">
         <div class="mini-card">
           <strong>Archivo <code>.torneo</code> (WhatsApp / Telegram)</strong>
-          Desde <strong>Compartir → Enviar .torneo</strong> envías todo el torneo en un solo archivo. Quien lo toque en su teléfono lo importa directo en TorneoForge.
+          Desde <strong>Compartir → Enviar .torneo</strong> envías todo el torneo en un solo archivo listo para abrirse directo en TorneoForge.
         </div>
         <div class="mini-card">
-          <strong>Servidor LAN con código QR</strong>
-          Enciende <strong>Iniciar Servidor LAN</strong> estando en el mismo Wi-Fi o Zona Wi-Fi (Hotspot). Cualquier persona escanea el QR para ver el torneo en el navegador o descargar el <code>.torneo</code> sin internet.
+          <strong>Servidor LAN con QR</strong>
+          Activa <strong>Iniciar Servidor LAN</strong> en el mismo Wi-Fi o Zona Wi-Fi. Quienes escaneen el QR ven tablas dinámicas por grupo/deporte en su navegador y descargan el <code>.torneo</code>.
         </div>
         <div class="mini-card">
-          <strong>Imagen PNG y Reporte PDF</strong>
-          En <strong>Tabla / Llaves</strong> puedes exportar una imagen lista para redes o un PDF completo con tabla, calendario y resultados. Al coronarse un ganador, usa <strong>Tarjeta de Campeón</strong>.
+          <strong>Imagen PNG completa y PDF oficial</strong>
+          En <strong>Tabla/Llave</strong> exporta la tabla entera o el árbol de llaves completo en PNG (sin recortes de scroll) o genera un PDF con grupos separados y estadísticas por deporte.
         </div>
       </div>
     </article>
 
-    <article class="guide-section" id="faq" data-keywords="faq ayuda respaldo backup json idioma ingles portugues solo lectura no llegan notificaciones">
+    <article class="guide-section" id="faq" data-keywords="faq ayuda respaldo backup torneobackup json idioma ingles portugues solo lectura no llegan notificaciones retirar">
       <h2>❓ 6. Respaldos, Idioma y Preguntas Frecuentes (FAQ)</h2>
 
       <details class="faq" open>
         <summary>Me aparece un torneo en «Solo lectura», ¿por qué no me deja editar?</summary>
         <p>
-          Porque lo descargaste con el código público como seguidor (o importaste un archivo <code>.torneo</code> compartido).
-          Si eres co-organizador y el creador activó un PIN, toca <strong>PIN</strong> arriba o en <strong>Compartir → Desbloquear con PIN</strong>.
-          Si prefieres tener una copia propia independiente, usa <strong>Compartir → Duplicar como torneo propio</strong>.
+          Lo importaste con el código público como seguidor o desde un <code>.torneo</code> compartido.
+          Si eres árbitro autorizado, toca <strong>PIN</strong> para desbloquear. Si quieres editar una copia independiente, usa <strong>Compartir → Duplicar como torneo propio</strong>.
         </p>
       </details>
 
       <details class="faq">
-        <summary>¿Cómo cambio el idioma de la aplicación?</summary>
+        <summary>¿Qué pasa si un participante abandona el torneo a mitad de camino?</summary>
         <p>
-          Ve a <strong>Ajustes (engranaje) → Apariencia → Idioma / Language</strong> y elige entre
-          <em>Idioma del dispositivo</em>, <em>Español</em>, <em>English</em> o <em>Português</em>.
+          Toca su nombre en <strong>Equipos</strong> o en la <strong>Tabla</strong> y pulsa <strong>Retirar del torneo</strong>.
+          En Sistema Suizo deja de ser emparejado conservando sus puntos; en Liga o Grupos puedes elegir si dar W.O. automático en sus partidos pendientes.
         </p>
       </details>
 
       <details class="faq">
-        <summary>¿Cómo hago una copia de seguridad de todos mis torneos?</summary>
+        <summary>¿Cómo cambio el idioma o respaldo todos mis torneos?</summary>
         <p>
-          En <strong>Ajustes → Respaldo completo (.json)</strong> puedes exportar todos tus torneos en un solo archivo
-          y restaurarlos cuando cambies de teléfono.
+          En <strong>Ajustes</strong> puedes cambiar el idioma (<em>Sistema, Español, English, Português</em>) y usar
+          <strong>Exportar respaldo completo</strong> para guardar todos tus torneos y deportes personalizados en un archivo <code>.torneobackup</code>.
         </p>
       </details>
 
       <details class="faq">
-        <summary>No me llegan las alarmas de partidos o cambios en vivo</summary>
+        <summary>No me llegan las alarmas de partidos o actualizaciones en vivo</summary>
         <p>
-          1) Entra a <strong>Ajustes → Notificaciones</strong> y pulsa <strong>Probar alarma / recordatorio</strong> para verificar el permiso de Android.<br />
-          2) Asegúrate de que el partido tenga fecha/hora asignada y que el ahorro de batería agresivo no esté restringiendo TorneoForge.<br />
-          3) En torneos online seguidos, desliza hacia abajo en la pantalla de Inicio para forzar actualización si estuviste sin internet.
-        </p>
-      </details>
-
-      <details class="faq">
-        <summary>¿Cómo vuelvo a ver la guía inicial (Onboarding)?</summary>
-        <p>
-          En <strong>Ajustes → Acerca de y Créditos → Ver guía de bienvenida</strong>.
+          1) Entra a <strong>Ajustes → Notificaciones y Alarmas</strong> y pulsa <strong>Probar alarma / recordatorio</strong>.<br />
+          2) Verifica que el ahorro de batería del sistema no restrinja TorneoForge en segundo plano.<br />
+          3) Desliza hacia abajo en Inicio para forzar sincronización si estuviste sin conexión.
         </p>
       </details>
     </article>
 
     <div id="empty-search" class="empty-search">
-      No encontramos secciones que coincidan con tu búsqueda. Prueba con palabras como
-      <code>PIN</code>, <code>Suizo</code>, <code>LAN</code>, <code>.torneo</code> o <code>alarma</code>.
+      No encontramos secciones que coincidan con tu búsqueda. Prueba con
+      <code>PIN</code>, <code>Suizo</code>, <code>Vóley</code>, <code>Básquet</code>, <code>LAN</code> o <code>Agenda</code>.
     </div>
 
     <footer>
-      <span>TorneoForge · Soporte: <a href="mailto:victoromand@gmail.com">victoromand@gmail.com</a></span>
-      <span><a href="privacy_policy.html">Política de Privacidad y Publicidad →</a></span>
+      <span>
+        TorneoForge · Desarrollado por Victor Toro ·
+        <a href="mailto:victoromand@gmail.com" id="copy-email" title="Copiar correo">victoromand@gmail.com</a>
+      </span>
+      <div class="footer-links">
+        <a href="#inicio">Subir ↑</a>
+        <a href="privacy_policy.html">Política de Privacidad y Publicidad →</a>
+      </div>
     </footer>
   </main>
 
+  <div id="copy-toast" class="copy-toast" role="status" aria-live="polite"></div>
+
   <script>
     (function () {
+      // 1. Theme toggle
+      const root = document.documentElement;
+      const toggleBtn = document.getElementById('theme-toggle');
+      function currentTheme() {
+        return root.getAttribute('data-theme') || 'dark';
+      }
+      function syncThemeBtn() {
+        const isLight = currentTheme() === 'light';
+        toggleBtn.textContent = isLight ? '☀️' : '🌙';
+      }
+      syncThemeBtn();
+      toggleBtn.addEventListener('click', function () {
+        const next = currentTheme() === 'light' ? 'dark' : 'light';
+        root.setAttribute('data-theme', next);
+        localStorage.setItem('tf_theme', next);
+        syncThemeBtn();
+      });
+
+      // 2. Interactive phone preview
+      const presets = {
+        football: {
+          title: 'Copa Relámpago 2026',
+          sub: 'Fútbol / Futsal · Grupos + Playoffs · <span style="white-space:nowrap">TF-7K4-9XM</span>',
+          accent: '#10b981',
+          matches: [
+            { round: 'Semifinal · Ida', home: 'Tigres FC', away: 'Halcones', score: '2 - 1', note: '📅 Sáb 18:00 · Cancha 1 · Falta Vuelta' },
+            { round: 'Semifinal · Vuelta', home: 'Real Sur', away: 'Leones', score: '3 - 2', note: 'Global 4-3 · ✔ Finalizado' },
+            { round: 'Grupo A · Fecha 3', home: 'Dragones', away: 'Unión', score: '3 - 0', note: 'W.O. · Goleadores: M. Silva (2)' }
+          ],
+          headers: ['#', 'Equipo', 'PJ', 'DIF', 'Racha', 'PTS'],
+          rows: [
+            ['1', 'Tigres FC', '3', '+5', ['w', 'w', 'd'], '7'],
+            ['2', 'Real Sur', '3', '+3', ['w', 'd', 'w'], '7'],
+            ['3', 'Halcones', '3', '+1', ['l', 'w', 'd'], '4'],
+            ['4', 'Unión', '3', '-9', ['l', 'l', 'l'], '0']
+          ],
+          bracket: {
+            m1: ['Tigres FC · 2', 'Halcones · 1'],
+            m2: ['Real Sur · 3', 'Leones · 2'],
+            finTitle: 'GRAN FINAL 🏆',
+            fin: ['Tigres FC', 'Real Sur']
+          }
+        },
+        basketball: {
+          title: 'Liga Nocturna Basket',
+          sub: 'Básquetbol · Playoffs · <span style="white-space:nowrap">TF-9B2-4KL</span>',
+          accent: '#f97316',
+          matches: [
+            { round: 'Fecha 4', home: 'Titanes', away: 'Centauros', score: '84 - 79', note: 'Anotadores: L. Gómez (26 pts)' },
+            { round: 'Fecha 4', home: 'Norte BC', away: 'Águilas', score: '20 - 0', note: 'W.O. · Ausente suma 0 pts' },
+            { round: 'Fecha 5', home: 'Centauros', away: 'Norte BC', score: 'vs', note: '📅 Dom 20:30 · Cancha Central' }
+          ],
+          headers: ['#', 'Equipo', 'PJ', 'DIF', 'Racha', 'PTS'],
+          rows: [
+            ['1', 'Titanes', '4', '+24', ['w', 'w', 'w'], '8'],
+            ['2', 'Centauros', '4', '+6', ['w', 'l', 'w'], '6'],
+            ['3', 'Norte BC', '4', '-11', ['l', 'w', 'l'], '5'],
+            ['4', 'Águilas', '4', '-19', ['l', 'l', 'l'], '3']
+          ],
+          bracket: {
+            m1: ['Titanes · 84', 'Águilas · 68'],
+            m2: ['Centauros · 77', 'Norte BC · 72'],
+            finTitle: 'FINAL BASKET 🏆',
+            fin: ['Titanes', 'Centauros']
+          }
+        },
+        volleyball: {
+          title: 'Open de Vóley Arena',
+          sub: 'Vóley · Mejor de 5 sets · <span style="white-space:nowrap">TF-5V8-1QP</span>',
+          accent: '#06b6d4',
+          matches: [
+            { round: 'Fecha 2', home: 'Huracán VBC', away: 'Brisas', score: '3 - 2', note: '25-21 · 22-25 · 25-20 · 23-25 · 15-12 (2/1 pts)' },
+            { round: 'Fecha 2', home: 'Fénix', away: 'Costa Sur', score: '3 - 0', note: '25-18 · 25-16 · 25-19 (3/0 pts)' },
+            { round: 'Fecha 3', home: 'Brisas', away: 'Fénix', score: 'vs', note: '📅 Vie 19:00 · Cancha 2' }
+          ],
+          headers: ['#', 'Equipo', 'PJ', 'DS', 'Racha', 'PTS'],
+          rows: [
+            ['1', 'Fénix', '2', '+5', ['w', 'w'], '6'],
+            ['2', 'Huracán VBC', '2', '+2', ['w', 'l'], '3'],
+            ['3', 'Brisas', '2', '-1', ['l', 'w'], '3'],
+            ['4', 'Costa Sur', '2', '-6', ['l', 'l'], '0']
+          ],
+          bracket: {
+            m1: ['Fénix · 3', 'Costa Sur · 0'],
+            m2: ['Huracán · 3', 'Brisas · 2'],
+            finTitle: 'FINAL VÓLEY 🏆',
+            fin: ['Fénix', 'Huracán VBC']
+          }
+        },
+        chess: {
+          title: 'Abierto de Ajedrez',
+          sub: 'Ajedrez · Suizo / Copa · <span style="white-space:nowrap">TF-2C9-8AZ</span>',
+          accent: '#a855f7',
+          matches: [
+            { round: 'Ronda 3 · Mesa 1', home: 'Sofía M. ⬜', away: '⬛ Mateo R.', score: '1 - 0', note: 'Blancas alternadas · Buchholz activo' },
+            { round: 'Ronda 3 · Mesa 2', home: 'Lucas P. ⬜', away: '⬛ Camila D.', score: '½ - ½', note: 'Tablas acordadas' },
+            { round: 'Ronda 4 · Mesa 1', home: 'Mateo R. ⬜', away: '⬛ Lucas P.', score: 'vs', note: 'Emparejamiento Dutch listo' }
+          ],
+          headers: ['#', 'Jugador', 'PJ', 'BHZ', 'SB', 'PTS'],
+          rows: [
+            ['1', 'Sofía M.', '3', '5.5', '4.5', '3.0'],
+            ['2', 'Lucas P.', '3', '5.0', '3.0', '2.0'],
+            ['3', 'Mateo R.', '3', '4.5', '2.0', '1.5'],
+            ['4', 'Camila D.', '3', '4.0', '1.5', '1.0']
+          ],
+          bracket: {
+            m1: ['Sofía M. · 1', 'Camila D. · 0'],
+            m2: ['Lucas P. · 1', 'Mateo R. · 0'],
+            finTitle: 'FINAL MAESTROS 🏆',
+            fin: ['Sofía M. ⬜', '⬛ Lucas P.']
+          }
+        }
+      };
+
+      let activeSport = 'football';
+      let activeTab = 'matches';
+      const titleEl = document.getElementById('mock-title');
+      const subEl = document.getElementById('mock-sub');
+      const bodyEl = document.getElementById('phone-body');
+
+      function renderPhone() {
+        const data = presets[activeSport];
+        titleEl.textContent = data.title;
+        subEl.innerHTML = data.sub;
+
+        if (activeTab === 'matches') {
+          bodyEl.innerHTML = data.matches.map(function (m) {
+            return (
+              '<div class="mock-match-card">' +
+                '<div class="mock-match-meta" style="color:' + data.accent + '"><span>' + m.round + '</span><span>' + (m.score === 'vs' ? 'Pendiente' : 'Registrado') + '</span></div>' +
+                '<div class="mock-match-row"><span>' + m.home + '</span><span class="mock-score-pill" style="color:' + data.accent + ';background:' + data.accent + '26">' + m.score + '</span><span>' + m.away + '</span></div>' +
+                '<div class="mock-match-note">' + m.note + '</div>' +
+              '</div>'
+            );
+          }).join('');
+        } else if (activeTab === 'standings') {
+          const ths = data.headers.map(function (h) { return '<th>' + h + '</th>'; }).join('');
+          const trs = data.rows.map(function (r) {
+            const cells = r.map(function (val) {
+              if (Array.isArray(val)) {
+                return '<td><span class="mock-dots">' + val.map(function (d) {
+                  return '<span class="mock-dot dot-' + d + '"></span>';
+                }).join('') + '</span></td>';
+              }
+              return '<td>' + val + '</td>';
+            }).join('');
+            return '<tr>' + cells + '</tr>';
+          }).join('');
+          bodyEl.innerHTML =
+            '<div class="mock-match-card"><table class="mock-table"><thead><tr>' +
+            ths + '</tr></thead><tbody>' + trs + '</tbody></table></div>';
+        } else {
+          const br = data.bracket;
+          bodyEl.innerHTML =
+            '<svg class="mock-bracket-svg" viewBox="0 0 310 210" xmlns="http://www.w3.org/2000/svg">' +
+              '<path d="M116 44 H140 V96 H162 M116 148 H140 V96" fill="none" stroke="#475569" stroke-width="2"/>' +
+              '<path d="M262 96 H278" fill="none" stroke="' + data.accent + '" stroke-width="2"/>' +
+              '<rect x="12" y="20" width="104" height="48" rx="8" fill="#162238" stroke="' + data.accent + '" stroke-width="1.4"/>' +
+              '<text x="20" y="39" fill="' + data.accent + '" font-size="10" font-weight="700">' + br.m1[0] + '</text>' +
+              '<text x="20" y="56" fill="#94a3b8" font-size="10">' + br.m1[1] + '</text>' +
+              '<rect x="12" y="124" width="104" height="48" rx="8" fill="#162238" stroke="#334155" stroke-width="1.4"/>' +
+              '<text x="20" y="143" fill="' + data.accent + '" font-size="10" font-weight="700">' + br.m2[0] + '</text>' +
+              '<text x="20" y="160" fill="#94a3b8" font-size="10">' + br.m2[1] + '</text>' +
+              '<rect x="162" y="72" width="108" height="52" rx="8" fill="#162238" stroke="#f59e0b" stroke-width="1.6"/>' +
+              '<text x="170" y="88" fill="#fbbf24" font-size="9" font-weight="800">' + br.finTitle + '</text>' +
+              '<text x="170" y="103" fill="#f8fafc" font-size="10" font-weight="700">' + br.fin[0] + '</text>' +
+              '<text x="170" y="117" fill="#cbd5e1" font-size="10">' + br.fin[1] + '</text>' +
+            '</svg>';
+        }
+      }
+
+      document.querySelectorAll('.sport-chip-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          document.querySelectorAll('.sport-chip-btn').forEach(function (b) { b.classList.remove('active'); });
+          btn.classList.add('active');
+          activeSport = btn.dataset.sport;
+          renderPhone();
+        });
+      });
+
+      document.querySelectorAll('.phone-tab').forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          document.querySelectorAll('.phone-tab').forEach(function (t) { t.classList.remove('active'); });
+          tab.classList.add('active');
+          activeTab = tab.dataset.tab;
+          renderPhone();
+        });
+      });
+
+      renderPhone();
+
+      // 3. Documentation search
       const input = document.getElementById('help-search');
       const sections = Array.from(document.querySelectorAll('.guide-section'));
       const empty = document.getElementById('empty-search');
-      if (!input) return;
-
-      input.addEventListener('input', function () {
-        const q = input.value.trim().toLowerCase();
-        let shown = 0;
-        sections.forEach(function (sec) {
-          const hay = (sec.dataset.keywords || '') + ' ' + sec.textContent.toLowerCase();
-          const match = !q || hay.indexOf(q) !== -1;
-          sec.style.display = match ? '' : 'none';
-          if (match) shown++;
+      if (input) {
+        input.addEventListener('input', function () {
+          const q = input.value.trim().toLowerCase();
+          let shown = 0;
+          sections.forEach(function (sec) {
+            const hay = (sec.dataset.keywords || '') + ' ' + sec.textContent.toLowerCase();
+            const match = !q || hay.indexOf(q) !== -1;
+            sec.style.display = match ? '' : 'none';
+            if (match) shown++;
+          });
+          empty.style.display = shown === 0 ? 'block' : 'none';
         });
-        empty.style.display = shown === 0 ? 'block' : 'none';
-      });
+      }
+
+      // 4. Copy email toast helper
+      const copyEmail = document.getElementById('copy-email');
+      const toast = document.getElementById('copy-toast');
+      if (copyEmail && navigator.clipboard) {
+        copyEmail.addEventListener('click', function () {
+          navigator.clipboard.writeText('victoromand@gmail.com').then(function () {
+            toast.textContent = 'Correo victoromand@gmail.com copiado';
+            toast.classList.add('show');
+            setTimeout(function () { toast.classList.remove('show'); }, 2200);
+          }).catch(function () {});
+        });
+      }
     })();
   </script>
 </body>
