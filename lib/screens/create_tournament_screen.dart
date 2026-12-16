@@ -24,12 +24,17 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
 
   // Step 2: Format & Options
   late TournamentFormat _format;
+  bool _formatManuallyChosen = false;
   TournamentFormatConfig _formatConfig = const TournamentFormatConfig();
 
   // Step 3: Participants
   late bool _isTeamMode;
   final _participantInputController = TextEditingController();
   final List<String> _participants = [];
+
+  // Step 4: Online Sync & Offline Copies
+  late bool _enableOnlineSync;
+  final _organizerPinController = TextEditingController();
 
   List<SportConfig> get _availableSports => [
         ...SportPresets.all,
@@ -47,6 +52,7 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
     );
     _format = s?.defaultFormat ?? TournamentFormat.league;
     _isTeamMode = s?.defaultIsTeamMode ?? true;
+    _enableOnlineSync = s?.defaultOnlineSync ?? true;
   }
 
   @override
@@ -54,6 +60,7 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
     _nameController.dispose();
     _descController.dispose();
     _participantInputController.dispose();
+    _organizerPinController.dispose();
     super.dispose();
   }
 
@@ -212,10 +219,19 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
               onTap: () {
                 setState(() {
                   _sport = preset;
-                  if (preset.id == 'chess' || preset.id == 'tennis' || preset.id == 'pingpong') {
+                  if (preset.id == 'chess' ||
+                      preset.id == 'tennis' ||
+                      preset.id == 'pingpong') {
                     _isTeamMode = false;
                   } else {
                     _isTeamMode = true;
+                  }
+                  if (!_formatManuallyChosen) {
+                    if (preset.id == 'chess') {
+                      _format = TournamentFormat.swiss;
+                    } else if (preset.id == 'esports') {
+                      _format = TournamentFormat.doubleElimination;
+                    }
                   }
                   if (preset.id == 'custom') _showCustomRules = true;
                 });
@@ -370,6 +386,22 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
                 ),
               ],
             ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Puntuación Vóley (3-2 reparte 2/1 pts)'),
+              value: _sport.volleyballPointRule,
+              onChanged: (v) => setState(
+                () => _sport = _sport.copyWith(volleyballPointRule: v),
+              ),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Super Tiebreak en set decisivo (10 pts)'),
+              value: _sport.supportSuperTiebreak,
+              onChanged: (v) => setState(
+                () => _sport = _sport.copyWith(supportSuperTiebreak: v),
+              ),
+            ),
           ],
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -412,32 +444,93 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
           ),
           const SizedBox(height: 14),
           const Text(
-            'Criterios de desempate en tabla (toca para activar/desactivar):',
+            'Prioridad de desempate en tabla (usa ↑↓ para ordenar):',
             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
           ),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: TiebreakerType.values.map((tb) {
-              final active = _sport.tiebreakers.contains(tb);
-              return FilterChip(
-                label: Text(tb.label),
-                selected: active,
-                onSelected: tb == TiebreakerType.points
-                    ? null
-                    : (sel) {
-                        final list = List<TiebreakerType>.from(_sport.tiebreakers);
-                        if (sel) {
-                          list.add(tb);
-                        } else {
-                          list.remove(tb);
-                        }
+          for (var idx = 0; idx < _sport.tiebreakers.length; idx++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 11,
+                    backgroundColor: _sport.accentColor.withValues(alpha: 0.2),
+                    child: Text(
+                      '${idx + 1}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: _sport.accentColor,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _sport.tiebreakers[idx].label,
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.arrow_upward, size: 17),
+                    onPressed: idx > 1
+                        ? () {
+                            final list = List<TiebreakerType>.from(_sport.tiebreakers);
+                            final item = list.removeAt(idx);
+                            list.insert(idx - 1, item);
+                            setState(() => _sport = _sport.copyWith(tiebreakers: list));
+                          }
+                        : null,
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.arrow_downward, size: 17),
+                    onPressed: idx > 0 && idx < _sport.tiebreakers.length - 1
+                        ? () {
+                            final list = List<TiebreakerType>.from(_sport.tiebreakers);
+                            final item = list.removeAt(idx);
+                            list.insert(idx + 1, item);
+                            setState(() => _sport = _sport.copyWith(tiebreakers: list));
+                          }
+                        : null,
+                  ),
+                  if (_sport.tiebreakers[idx] != TiebreakerType.points)
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.close, size: 17),
+                      onPressed: () {
+                        final list = List<TiebreakerType>.from(_sport.tiebreakers)
+                          ..removeAt(idx);
                         setState(() => _sport = _sport.copyWith(tiebreakers: list));
                       },
-              );
-            }).toList(),
-          ),
+                    ),
+                ],
+              ),
+            ),
+          if (TiebreakerType.values.any((tb) => !_sport.tiebreakers.contains(tb))) ...[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: TiebreakerType.values
+                  .where((tb) => !_sport.tiebreakers.contains(tb))
+                  .map(
+                    (tb) => ActionChip(
+                      visualDensity: VisualDensity.compact,
+                      avatar: const Icon(Icons.add, size: 14),
+                      label: Text(tb.label),
+                      onPressed: () {
+                        final list = List<TiebreakerType>.from(_sport.tiebreakers)
+                          ..add(tb);
+                        setState(() => _sport = _sport.copyWith(tiebreakers: list));
+                      },
+                    ),
+                  )
+                  .toList(),
+            ),
+          ],
           if (widget.settingsController != null) ...[
             const SizedBox(height: 14),
             OutlinedButton.icon(
@@ -477,7 +570,15 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: InkWell(
-              onTap: () => setState(() => _format = fmt),
+              onTap: () => setState(() {
+                _format = fmt;
+                _formatManuallyChosen = true;
+                if (fmt != TournamentFormat.groupsAndPlayoffs &&
+                    _formatConfig.seedingMode == SeedingMode.snake) {
+                  _formatConfig =
+                      _formatConfig.copyWith(seedingMode: SeedingMode.random);
+                }
+              }),
               borderRadius: BorderRadius.circular(16),
               child: Container(
                 padding: const EdgeInsets.all(14),
@@ -639,7 +740,13 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
-                  children: SeedingMode.values.map((mode) {
+                  children: SeedingMode.values
+                      .where(
+                        (mode) =>
+                            mode != SeedingMode.snake ||
+                            _format == TournamentFormat.groupsAndPlayoffs,
+                      )
+                      .map((mode) {
                     return ChoiceChip(
                       label: Text(mode.label),
                       selected: _formatConfig.seedingMode == mode,
@@ -733,6 +840,7 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
           ],
         ),
         const SizedBox(height: 14),
+        if (_participants.isNotEmpty) _buildFormatValidationBanner(),
         if (_participants.isEmpty)
           Card(
             child: Padding(
@@ -862,15 +970,61 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.save_alt, color: _sport.accentColor),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Text(
-                    'Este torneo se guardará en tu dispositivo en formato .torneo y podrás compartirlo por WhatsApp o red local LAN en cualquier momento.',
-                    style: TextStyle(fontSize: 13),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  secondary: Icon(
+                    _enableOnlineSync
+                        ? Icons.cloud_done_outlined
+                        : Icons.cloud_off_outlined,
+                    color: _enableOnlineSync ? _sport.accentColor : Colors.amber,
                   ),
+                  title: const Text(
+                    'Publicar online en vivo (Supabase)',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  subtitle: Text(
+                    _enableOnlineSync
+                        ? 'Se guarda una copia offline en tu teléfono y se sincroniza en tiempo real con código único. Solo tú (o con PIN) pueden editar.'
+                        : 'Solo se guardará offline en este dispositivo. Podrás exportarlo en .torneo o publicarlo después.',
+                    style: const TextStyle(fontSize: 12.5),
+                  ),
+                  value: _enableOnlineSync,
+                  onChanged: (v) => setState(() => _enableOnlineSync = v),
+                ),
+                if (_enableOnlineSync) ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _organizerPinController,
+                    keyboardType: TextInputType.number,
+                    maxLength: 8,
+                    decoration: const InputDecoration(
+                      labelText: 'PIN de co-administradores (opcional)',
+                      hintText: 'Ej. 1234 para dar edición a otro árbitro',
+                      helperText:
+                          'Déjalo vacío si solo editarás desde este teléfono.',
+                      prefixIcon: Icon(Icons.pin_outlined),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.save_alt,
+                      size: 18,
+                      color: _sport.accentColor,
+                    ),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Siempre conservarás una copia offline (.torneo) en tu dispositivo para seguir cargando resultados aunque estés sin internet.',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -880,9 +1034,93 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
     );
   }
 
+  Widget _buildFormatValidationBanner() {
+    final n = _participants.length;
+    String msg;
+    bool isWarn = false;
+
+    switch (_format) {
+      case TournamentFormat.groupsAndPlayoffs:
+        final effectiveGroups = n < 4 ? 1 : (_formatConfig.groupCount.clamp(2, n ~/ 2));
+        final totalQualifiers = effectiveGroups * _formatConfig.advancePerGroup;
+        if (n < _formatConfig.groupCount * 2) {
+          isWarn = true;
+          msg =
+              'Con $n participantes solo se podrán armar $effectiveGroups grupos (mín. 2 por grupo).';
+        } else if (totalQualifiers >= n) {
+          isWarn = true;
+          msg =
+              'Clasificarían $totalQualifiers de $n (nadie quedaría eliminado en grupos). Ajusta los grupos o clasificados.';
+        } else {
+          msg =
+              'Vista previa: $effectiveGroups grupos · clasifican $totalQualifiers a llaves finales.';
+        }
+        break;
+      case TournamentFormat.swiss:
+        if (_formatConfig.swissRounds >= n && n > 2) {
+          isWarn = true;
+          msg =
+              'Con $n participantes, ${_formatConfig.swissRounds} rondas suizas equivalen casi a Todos contra Todos.';
+        } else {
+          msg = 'Vista previa: ${_formatConfig.swissRounds} rondas dinámicas para $n participantes.';
+        }
+        break;
+      case TournamentFormat.singleElimination:
+        final matchesCount = n > 1 ? n - 1 : 0;
+        msg = 'Vista previa: $matchesCount partidos eliminatorios${_formatConfig.thirdPlaceMatch && n >= 4 ? " + 3er puesto" : ""}.';
+        break;
+      case TournamentFormat.doubleElimination:
+        msg = 'Vista previa: cuadro de Ganadores + Perdedores + Gran Final para $n participantes.';
+        break;
+      case TournamentFormat.league:
+        final totalMatches = n * (n - 1) ~/ 2 * _formatConfig.leagueRounds;
+        msg = 'Vista previa: $totalMatches partidos totales en ${_formatConfig.leagueRounds} vuelta(s).';
+        break;
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: (isWarn ? Colors.amber : _sport.accentColor).withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: (isWarn ? Colors.amber : _sport.accentColor).withValues(alpha: 0.45),
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              isWarn ? Icons.warning_amber_rounded : Icons.info_outline,
+              size: 18,
+              color: isWarn ? Colors.amber : _sport.accentColor,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                msg,
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _addSingleParticipant() {
     final text = _participantInputController.text.trim();
     if (text.isEmpty) return;
+    final exists = _participants.any(
+      (p) => p.trim().toLowerCase() == text.toLowerCase(),
+    );
+    if (exists) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('"$text" ya está en la lista.')),
+      );
+      return;
+    }
     setState(() {
       _participants.add(text);
       _participantInputController.clear();
@@ -954,7 +1192,14 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
     );
     bulkController.dispose();
     if (res != null && res.isNotEmpty) {
-      setState(() => _participants.addAll(res));
+      setState(() {
+        final existing = _participants.map((e) => e.trim().toLowerCase()).toSet();
+        for (final item in res) {
+          if (existing.add(item.toLowerCase())) {
+            _participants.add(item);
+          }
+        }
+      });
     }
   }
 
@@ -999,6 +1244,8 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
       format: _format,
       formatConfig: _formatConfig,
       participantNames: _participants,
+      enableOnlineSync: _enableOnlineSync,
+      organizerPin: _enableOnlineSync ? _organizerPinController.text : null,
     );
 
     Navigator.pop(context, tournament);

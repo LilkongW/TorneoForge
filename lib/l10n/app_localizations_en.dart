@@ -330,4 +330,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get clearMatchBtn => 'Clear / Reopen match';
+
+  @override
+  String get filterAgenda => 'Schedule';
+
+  @override
+  String get saveAndNextBtn => 'Save & next';
+
+  @override
+  String get withdrawnLabel => 'Withdrawn';
+
+  @override
+  String get swapGroupsBtn => 'Swap groups';
+
+  @override
+  String get regenerateBtn => 'Regenerate';
 }

@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 import '../config/supabase_config.dart';
+import '../engine/tournament_engine.dart';
 import '../models/tournament_models.dart';
 import 'storage_service.dart';
 
@@ -45,6 +46,7 @@ class SupabaseCloudSyncService implements CloudSyncService {
   Future<Tournament> pushTournament(
     Tournament tournament, {
     String? newPin,
+    Tournament? baseBeforeEdit,
   }) async {
     if (!isAvailable) {
       throw StateError('Supabase no está inicializado en este momento.');
@@ -56,32 +58,53 @@ class SupabaseCloudSyncService implements CloudSyncService {
     }
 
     final code = normalizeShareCode(tournament.shareCode);
-    final effectiveToken =
-        (tournament.cloudSync.creatorToken != null &&
-            tournament.cloudSync.creatorToken!.trim().isNotEmpty)
-        ? tournament.cloudSync.creatorToken!.trim()
-        : (tournament.cloudSync.organizerPin == null ? _uuid.v4() : null);
+    var toPush = tournament;
+    if (toPush.cloudSync.onlineSyncEnabled &&
+        baseBeforeEdit != null &&
+        newPin == null) {
+      try {
+        final remote = await fetchByShareCode(code);
+        final lastSynced = toPush.cloudSync.lastSyncedAt;
+        if (remote != null &&
+            (lastSynced == null || remote.updatedAt.isAfter(lastSynced))) {
+          toPush = TournamentEngine.mergeConcurrentUpdates(
+            base: baseBeforeEdit,
+            local: toPush,
+            remote: remote,
+          );
+        }
+      } catch (_) {
+        // Proceed with local snapshot if pre-fetch check fails transiently.
+      }
+    }
 
-    final effectivePin = tournament.cloudSync.organizerPin;
+    final effectiveToken =
+        (toPush.cloudSync.creatorToken != null &&
+            toPush.cloudSync.creatorToken!.trim().isNotEmpty)
+        ? toPush.cloudSync.creatorToken!.trim()
+        : (toPush.cloudSync.organizerPin == null ? _uuid.v4() : null);
+
+    final effectivePin = toPush.cloudSync.organizerPin;
     final cleanNewPin = newPin?.trim();
     final resultingPin = cleanNewPin == null
         ? effectivePin
         : (cleanNewPin.isEmpty ? null : cleanNewPin);
     final resultingHasPin =
         resultingPin != null ||
-        (cleanNewPin == null && tournament.cloudSync.hasRemotePin);
+        (cleanNewPin == null && toPush.cloudSync.hasRemotePin);
 
     final now = DateTime.now();
-    final publicCopy = tournament
+    final publicCopy = toPush
         .copyWith(
           shareCode: code,
-          updatedAt: tournament.updatedAt,
-          cloudSync: tournament.cloudSync
+          updatedAt: toPush.updatedAt,
+          cloudSync: toPush.cloudSync
               .copyWith(
                 onlineSyncEnabled: true,
                 cloudTournamentId: code,
                 hasRemotePin: resultingHasPin,
                 lastSyncedAt: now,
+                pendingCloudSync: false,
               )
               .forPublicSharing(),
         )
@@ -91,10 +114,10 @@ class SupabaseCloudSyncService implements CloudSyncService {
       'upsert_online_tournament',
       params: <String, dynamic>{
         'p_share_code': code,
-        'p_tournament_id': tournament.id,
-        'p_name': tournament.name,
-        'p_sport_name': tournament.sport.name,
-        'p_format': tournament.format.name,
+        'p_tournament_id': toPush.id,
+        'p_name': toPush.name,
+        'p_sport_name': toPush.sport.name,
+        'p_format': toPush.format.name,
         'p_payload': publicCopy.toJson(),
         'p_creator_token': effectiveToken,
         'p_pin': effectivePin,
@@ -111,9 +134,9 @@ class SupabaseCloudSyncService implements CloudSyncService {
     final syncedAt =
         DateTime.tryParse(resultMap['updated_at'] as String? ?? '') ?? now;
 
-    return tournament.copyWith(
+    return toPush.copyWith(
       shareCode: code,
-      cloudSync: tournament.cloudSync.copyWith(
+      cloudSync: toPush.cloudSync.copyWith(
         onlineSyncEnabled: true,
         cloudTournamentId: code,
         isCreator: true,
@@ -122,6 +145,7 @@ class SupabaseCloudSyncService implements CloudSyncService {
         clearOrganizerPin: cleanNewPin != null && cleanNewPin.isEmpty,
         hasRemotePin: hasPin,
         lastSyncedAt: syncedAt,
+        pendingCloudSync: false,
         syncMode: effectiveToken != null
             ? 'online_creator'
             : 'online_organizer_pin',

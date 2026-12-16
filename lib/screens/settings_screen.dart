@@ -199,6 +199,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         },
                       ),
                       const Divider(),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Publicar torneos online por defecto'),
+                        subtitle: const Text(
+                          'Sube torneos nuevos a la nube para verlos en vivo y guarda copia offline local',
+                        ),
+                        value: s.defaultOnlineSync,
+                        onChanged: (v) {
+                          widget.settingsController.update(
+                            s.copyWith(defaultOnlineSync: v),
+                          );
+                        },
+                      ),
+                      const Divider(),
                       Row(
                         children: [
                           const Expanded(

@@ -37,6 +37,7 @@ class AppSettings {
   final String defaultSportId;
   final TournamentFormat defaultFormat;
   final bool defaultIsTeamMode;
+  final bool defaultOnlineSync;
   final int walkoverWinScore;
   final bool checkUpdatesOnLaunch;
   final bool notifyNewAppVersion;
@@ -55,6 +56,7 @@ class AppSettings {
     this.defaultSportId = 'football',
     this.defaultFormat = TournamentFormat.league,
     this.defaultIsTeamMode = true,
+    this.defaultOnlineSync = true,
     this.walkoverWinScore = 3,
     this.checkUpdatesOnLaunch = true,
     this.notifyNewAppVersion = true,
@@ -74,6 +76,7 @@ class AppSettings {
     String? defaultSportId,
     TournamentFormat? defaultFormat,
     bool? defaultIsTeamMode,
+    bool? defaultOnlineSync,
     int? walkoverWinScore,
     bool? checkUpdatesOnLaunch,
     bool? notifyNewAppVersion,
@@ -92,6 +95,7 @@ class AppSettings {
       defaultSportId: defaultSportId ?? this.defaultSportId,
       defaultFormat: defaultFormat ?? this.defaultFormat,
       defaultIsTeamMode: defaultIsTeamMode ?? this.defaultIsTeamMode,
+      defaultOnlineSync: defaultOnlineSync ?? this.defaultOnlineSync,
       walkoverWinScore: walkoverWinScore ?? this.walkoverWinScore,
       checkUpdatesOnLaunch: checkUpdatesOnLaunch ?? this.checkUpdatesOnLaunch,
       notifyNewAppVersion: notifyNewAppVersion ?? this.notifyNewAppVersion,
@@ -119,6 +123,7 @@ class AppSettings {
         'defaultSportId': defaultSportId,
         'defaultFormat': defaultFormat.name,
         'defaultIsTeamMode': defaultIsTeamMode,
+        'defaultOnlineSync': defaultOnlineSync,
         'walkoverWinScore': walkoverWinScore,
         'checkUpdatesOnLaunch': checkUpdatesOnLaunch,
         'notifyNewAppVersion': notifyNewAppVersion,
@@ -145,6 +150,7 @@ class AppSettings {
         orElse: () => TournamentFormat.league,
       ),
       defaultIsTeamMode: json['defaultIsTeamMode'] as bool? ?? true,
+      defaultOnlineSync: json['defaultOnlineSync'] as bool? ?? true,
       walkoverWinScore: json['walkoverWinScore'] as int? ?? 3,
       checkUpdatesOnLaunch: json['checkUpdatesOnLaunch'] as bool? ?? true,
       notifyNewAppVersion: json['notifyNewAppVersion'] as bool? ?? true,

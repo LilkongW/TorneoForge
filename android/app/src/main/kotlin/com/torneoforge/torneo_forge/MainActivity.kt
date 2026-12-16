@@ -13,24 +13,39 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val METHOD_CHANNEL = "com.torneoforge.torneo_forge/file_intent"
         private const val EVENT_CHANNEL = "com.torneoforge.torneo_forge/file_intent_stream"
+        private const val JOIN_EVENT_CHANNEL = "com.torneoforge.torneo_forge/join_code_stream"
         private const val MAX_FILE_BYTES = 5 * 1024 * 1024 // 5 MB safety cap
     }
 
     private var pendingInitialContent: String? = null
+    private var pendingInitialJoinCode: String? = null
     private var eventSink: EventChannel.EventSink? = null
+    private var joinEventSink: EventChannel.EventSink? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        extractIntentFileContent(intent)?.let { content ->
-            pendingInitialContent = content
-        }
+        handleIncomingIntent(intent, emitLive = false)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        handleIncomingIntent(intent, emitLive = true)
+    }
+
+    private fun handleIncomingIntent(intent: Intent?, emitLive: Boolean) {
+        extractJoinCode(intent)?.let { code ->
+            val sink = if (emitLive) joinEventSink else null
+            if (sink != null) {
+                sink.success(code)
+            } else {
+                pendingInitialJoinCode = code
+            }
+            return
+        }
+
         extractIntentFileContent(intent)?.let { content ->
-            val sink = eventSink
+            val sink = if (emitLive) eventSink else null
             if (sink != null) {
                 sink.success(content)
             } else {
@@ -50,6 +65,11 @@ class MainActivity : FlutterActivity() {
                         pendingInitialContent = null
                         result.success(content)
                     }
+                    "getInitialJoinCode" -> {
+                        val code = pendingInitialJoinCode
+                        pendingInitialJoinCode = null
+                        result.success(code)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -64,6 +84,30 @@ class MainActivity : FlutterActivity() {
                     eventSink = null
                 }
             })
+
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, JOIN_EVENT_CHANNEL)
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    joinEventSink = events
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    joinEventSink = null
+                }
+            })
+    }
+
+    private fun extractJoinCode(intent: Intent?): String? {
+        if (intent == null || intent.action != Intent.ACTION_VIEW) return null
+        val uri: Uri = intent.data ?: return null
+        val scheme = uri.scheme?.lowercase() ?: return null
+        if (scheme != "torneoforge") return null
+
+        val queryCode = uri.getQueryParameter("code")?.trim()?.uppercase()
+        if (!queryCode.isNullOrEmpty()) return queryCode
+
+        val segment = uri.pathSegments.lastOrNull()?.trim()?.uppercase()
+        return if (!segment.isNullOrEmpty()) segment else null
     }
 
     private fun extractIntentFileContent(intent: Intent?): String? {

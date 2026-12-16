@@ -114,5 +114,10 @@
   "saveBtn": "Save",
   "closeBtn": "Close",
   "saveResultBtn": "Save Result",
-  "clearMatchBtn": "Clear / Reopen match"
+  "clearMatchBtn": "Clear / Reopen match",
+  "filterAgenda": "Schedule",
+  "saveAndNextBtn": "Save & next",
+  "withdrawnLabel": "Withdrawn",
+  "swapGroupsBtn": "Swap groups",
+  "regenerateBtn": "Regenerate"
 }

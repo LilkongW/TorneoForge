@@ -8,12 +8,15 @@ import 'package:torneo_forge/main.dart';
 import 'package:torneo_forge/models/app_settings.dart';
 import 'package:torneo_forge/models/sport_config.dart';
 import 'package:torneo_forge/models/tournament_models.dart';
+import 'package:torneo_forge/screens/create_tournament_screen.dart';
 import 'package:torneo_forge/screens/help_guide_screen.dart';
 import 'package:torneo_forge/screens/onboarding_screen.dart';
 import 'package:torneo_forge/services/activity_feed_service.dart';
 import 'package:torneo_forge/services/ad_banner_service.dart';
 import 'package:torneo_forge/services/settings_service.dart';
 import 'package:torneo_forge/services/storage_service.dart';
+import 'package:torneo_forge/widgets/bracket_view.dart';
+import 'package:torneo_forge/widgets/score_editor_dialog.dart';
 
 class _InMemoryTestRepository extends LocalTournamentRepository {
   final List<Tournament> _items = [];
@@ -91,6 +94,7 @@ class _FakeCloudSyncService implements CloudSyncService {
   Future<Tournament> pushTournament(
     Tournament tournament, {
     String? newPin,
+    Tournament? baseBeforeEdit,
   }) async {
     remoteTournament = tournament;
     return tournament;
@@ -360,4 +364,163 @@ void main() {
     await tester.tap(find.text('Cerrar'));
     await tester.pumpAndSettle();
   });
+
+  testWidgets('ScoreEditorSheet allows quick numeric input and basketball +10 increment', (
+    WidgetTester tester,
+  ) async {
+    final t = TournamentEngine.createTournament(
+      name: 'Liga Basket',
+      isTeamMode: true,
+      sport: SportPresets.all.firstWhere((s) => s.id == 'basketball'),
+      format: TournamentFormat.league,
+      formatConfig: const TournamentFormatConfig(seedingMode: SeedingMode.ordered),
+      participantNames: ['Bulls', 'Lakers'],
+    );
+    ScoreEditResult? result;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () async {
+                  result = await showScoreEditorDialog(
+                    context: context,
+                    tournament: t,
+                    match: t.matches.first,
+                    hasNextPendingMatch: false,
+                  );
+                },
+                child: const Text('Abrir'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('+10'), findsNWidgets(2));
+    await tester.tap(find.text('+10').first);
+    await tester.tap(find.text('+2').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Guardar Resultado'));
+    await tester.pumpAndSettle();
+
+    expect(result, isNotNull);
+    expect(result!.homeScore, 10);
+    expect(result!.awayScore, 2);
+  });
+
+  testWidgets('BracketView renders feeder labels and CreateTournamentScreen validates preview', (
+    WidgetTester tester,
+  ) async {
+    final t = TournamentEngine.createTournament(
+      name: 'Copa Bracket',
+      isTeamMode: true,
+      sport: SportPresets.all.first,
+      format: TournamentFormat.singleElimination,
+      formatConfig: const TournamentFormatConfig(
+        thirdPlaceMatch: false,
+        seedingMode: SeedingMode.ordered,
+      ),
+      participantNames: ['E1', 'E2', 'E3', 'E4'],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BracketView(tournament: t, onMatchTap: (_) {}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Gan.'), findsWidgets);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: CreateTournamentScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Nuevo Torneo'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Co-admin unlocked with PIN still merges live Realtime updates and Quick Share offers QR + offline .torneo',
+    (WidgetTester tester) async {
+      AdBannerService.resetSessionForTest();
+      final repo = _InMemoryTestRepository();
+      final feed = _InMemoryActivityFeedController();
+      final base = TournamentEngine.createTournament(
+        name: 'Liga CoAdmin',
+        isTeamMode: true,
+        sport: SportPresets.all.first,
+        format: TournamentFormat.league,
+        formatConfig: const TournamentFormatConfig(
+          seedingMode: SeedingMode.ordered,
+        ),
+        participantNames: ['Norte', 'Sur', 'Este', 'Oeste'],
+        organizerPin: '4321',
+      ).copyWith(shareCode: 'TF-COA-777');
+      final fakeCloud = _FakeCloudSyncService(
+        remoteTournament: base,
+        validPin: '4321',
+      );
+      addTearDown(fakeCloud.dispose);
+
+      await tester.pumpWidget(
+        TorneoForgeApp(
+          repository: repo,
+          settingsController: _InMemorySettingsController(
+            const AppSettings(checkUpdatesOnLaunch: false, localeCode: 'es'),
+          ),
+          activityFeedController: feed,
+          cloudSyncService: fakeCloud,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Join using the visible empty-state button + deep link text
+      await tester.tap(find.text('Ver torneo por código'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextField).last,
+        'torneoforge://join?code=TF-COA-777',
+      );
+      await tester.tap(find.text('Buscar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Liga CoAdmin'), findsOneWidget);
+      await tester.tap(find.text('PIN'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, '4321');
+      await tester.tap(find.text('Desbloquear'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Admin PIN'), findsOneWidget);
+
+      // Remote edit from another referee still syncs live while unlocked as Admin PIN
+      final firstMatch = base.matches.first;
+      final remoteFirstScored = TournamentEngine.recordMatchResult(
+        tournament: base,
+        matchId: firstMatch.id,
+        homeScore: 4,
+        awayScore: 2,
+      );
+      fakeCloud.emitRemoteUpdate(remoteFirstScored);
+      await tester.pumpAndSettle();
+      expect(find.text('4 - 2'), findsOneWidget);
+      final persisted = await repo.loadAll();
+      expect(persisted.first.completedPlayableMatches, 1);
+
+      // Quick Share bottom sheet shows both live invite and offline .torneo copy
+      await tester.tap(find.byIcon(Icons.share));
+      await tester.pumpAndSettle();
+      expect(find.text('Enviar invitación y enlace en vivo'), findsOneWidget);
+      expect(find.text('Enviar copia offline (.torneo)'), findsOneWidget);
+    },
+  );
 }

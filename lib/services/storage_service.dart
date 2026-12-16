@@ -136,13 +136,26 @@ class LocalTournamentRepository implements TournamentRepository {
       toSave = incoming.copyWith(
         updatedAt: DateTime.now(),
         cloudSync: match.cloudSync.isCreator
-            ? match.cloudSync
-            : incoming.cloudSync.copyWith(isCreator: false),
+            ? match.cloudSync.copyWith(
+                hasRemotePin:
+                    match.cloudSync.hasRemotePin || incoming.cloudSync.hasRemotePin,
+              )
+            : incoming.cloudSync.copyWith(
+                isCreator: false,
+                syncMode: incoming.cloudSync.onlineSyncEnabled
+                    ? 'online_follower'
+                    : incoming.cloudSync.syncMode,
+              ),
       );
     } else {
       toSave = incoming.copyWith(
         updatedAt: DateTime.now(),
-        cloudSync: incoming.cloudSync.copyWith(isCreator: false),
+        cloudSync: incoming.cloudSync.copyWith(
+          isCreator: false,
+          syncMode: incoming.cloudSync.onlineSyncEnabled
+              ? 'online_follower'
+              : incoming.cloudSync.syncMode,
+        ),
       );
     }
 
@@ -160,6 +173,7 @@ abstract class CloudSyncService {
   Future<Tournament> pushTournament(
     Tournament tournament, {
     String? newPin,
+    Tournament? baseBeforeEdit,
   });
 
   Future<Tournament?> fetchByShareCode(String shareCode);
@@ -184,6 +198,7 @@ class CloudSyncPlaceholder implements CloudSyncService {
   Future<Tournament> pushTournament(
     Tournament tournament, {
     String? newPin,
+    Tournament? baseBeforeEdit,
   }) async {
     if (!tournament.cloudSync.isCreator ||
         (tournament.cloudSync.creatorToken == null &&

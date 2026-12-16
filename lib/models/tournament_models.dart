@@ -169,6 +169,7 @@ class Participant {
   final String? groupId;
   final String? tag;
   final int? colorValue;
+  final bool isDropped;
 
   const Participant({
     required this.id,
@@ -177,6 +178,7 @@ class Participant {
     this.groupId,
     this.tag,
     this.colorValue,
+    this.isDropped = false,
   });
 
   Color get color =>
@@ -198,6 +200,7 @@ class Participant {
     String? groupId,
     String? tag,
     int? colorValue,
+    bool? isDropped,
   }) {
     return Participant(
       id: id ?? this.id,
@@ -206,6 +209,7 @@ class Participant {
       groupId: groupId ?? this.groupId,
       tag: tag ?? this.tag,
       colorValue: colorValue ?? this.colorValue,
+      isDropped: isDropped ?? this.isDropped,
     );
   }
 
@@ -216,6 +220,7 @@ class Participant {
         'groupId': groupId,
         'tag': tag,
         'colorValue': colorValue,
+        'isDropped': isDropped,
       };
 
   factory Participant.fromJson(Map<String, dynamic> json) {
@@ -226,6 +231,7 @@ class Participant {
       groupId: json['groupId'] as String?,
       tag: json['tag'] as String?,
       colorValue: json['colorValue'] as int?,
+      isDropped: json['isDropped'] as bool? ?? false,
     );
   }
 }
@@ -295,10 +301,13 @@ class MatchRecord {
   final bool isCompleted;
   final bool isBye;
   final bool isDraw;
+  final bool isWalkover;
   final String? winnerId;
   final String? notes;
   final DateTime? scheduledAt;
   final String? venue;
+  final DateTime? secondLegScheduledAt;
+  final String? secondLegVenue;
   final int? reminderMinutesOverride;
   final List<ScorerEntry> scorers;
 
@@ -327,10 +336,13 @@ class MatchRecord {
     this.isCompleted = false,
     this.isBye = false,
     this.isDraw = false,
+    this.isWalkover = false,
     this.winnerId,
     this.notes,
     this.scheduledAt,
     this.venue,
+    this.secondLegScheduledAt,
+    this.secondLegVenue,
     this.reminderMinutesOverride,
     this.scorers = const [],
     this.nextWinMatchId,
@@ -342,6 +354,7 @@ class MatchRecord {
   });
 
   bool get isPlayable => homeId != null && awayId != null && !isBye;
+  bool get hasFirstLegOnly => isTwoLegged && !isCompleted && sets.length == 1;
 
   MatchRecord copyWith({
     String? id,
@@ -358,10 +371,13 @@ class MatchRecord {
     bool? isCompleted,
     bool? isBye,
     bool? isDraw,
+    bool? isWalkover,
     Object? winnerId = _sentinel,
     Object? notes = _sentinel,
     Object? scheduledAt = _sentinel,
     Object? venue = _sentinel,
+    Object? secondLegScheduledAt = _sentinel,
+    Object? secondLegVenue = _sentinel,
     Object? reminderMinutesOverride = _sentinel,
     List<ScorerEntry>? scorers,
     String? nextWinMatchId,
@@ -386,12 +402,19 @@ class MatchRecord {
       isCompleted: isCompleted ?? this.isCompleted,
       isBye: isBye ?? this.isBye,
       isDraw: isDraw ?? this.isDraw,
+      isWalkover: isWalkover ?? this.isWalkover,
       winnerId: winnerId == _sentinel ? this.winnerId : winnerId as String?,
       notes: notes == _sentinel ? this.notes : notes as String?,
       scheduledAt: scheduledAt == _sentinel
           ? this.scheduledAt
           : scheduledAt as DateTime?,
       venue: venue == _sentinel ? this.venue : venue as String?,
+      secondLegScheduledAt: secondLegScheduledAt == _sentinel
+          ? this.secondLegScheduledAt
+          : secondLegScheduledAt as DateTime?,
+      secondLegVenue: secondLegVenue == _sentinel
+          ? this.secondLegVenue
+          : secondLegVenue as String?,
       reminderMinutesOverride: reminderMinutesOverride == _sentinel
           ? this.reminderMinutesOverride
           : reminderMinutesOverride as int?,
@@ -420,10 +443,13 @@ class MatchRecord {
         'isCompleted': isCompleted,
         'isBye': isBye,
         'isDraw': isDraw,
+        'isWalkover': isWalkover,
         'winnerId': winnerId,
         'notes': notes,
         'scheduledAt': scheduledAt?.toIso8601String(),
         'venue': venue,
+        'secondLegScheduledAt': secondLegScheduledAt?.toIso8601String(),
+        'secondLegVenue': secondLegVenue,
         'reminderMinutesOverride': reminderMinutesOverride,
         'scorers': scorers.map((s) => s.toJson()).toList(),
         'nextWinMatchId': nextWinMatchId,
@@ -456,12 +482,17 @@ class MatchRecord {
       isCompleted: json['isCompleted'] as bool? ?? false,
       isBye: json['isBye'] as bool? ?? false,
       isDraw: json['isDraw'] as bool? ?? false,
+      isWalkover: json['isWalkover'] as bool? ?? false,
       winnerId: json['winnerId'] as String?,
       notes: json['notes'] as String?,
       scheduledAt: json['scheduledAt'] != null
           ? DateTime.tryParse(json['scheduledAt'] as String)
           : null,
       venue: json['venue'] as String?,
+      secondLegScheduledAt: json['secondLegScheduledAt'] != null
+          ? DateTime.tryParse(json['secondLegScheduledAt'] as String)
+          : null,
+      secondLegVenue: json['secondLegVenue'] as String?,
       reminderMinutesOverride: json['reminderMinutesOverride'] as int?,
       scorers: (json['scorers'] as List<dynamic>? ?? const [])
           .map((e) => ScorerEntry.fromJson(e as Map<String, dynamic>))
@@ -491,6 +522,7 @@ class StandingEntry {
   final int setsAgainst;
   final double buchholz;
   final double sonnebornBerger;
+  final List<String> recentForm; // e.g. ['W', 'D', 'L']
 
   const StandingEntry({
     required this.participant,
@@ -505,6 +537,7 @@ class StandingEntry {
     required this.setsAgainst,
     this.buchholz = 0,
     this.sonnebornBerger = 0,
+    this.recentForm = const [],
   });
 
   double get scoreDiff => scoreFor - scoreAgainst;
@@ -520,6 +553,7 @@ class CloudSyncMetadata {
   final String? organizerPin;
   final bool hasRemotePin;
   final DateTime? lastSyncedAt;
+  final bool pendingCloudSync;
   final String syncMode; // 'local_only' | 'online_creator' | 'online_follower' | 'online_organizer_pin'
 
   const CloudSyncMetadata({
@@ -530,6 +564,7 @@ class CloudSyncMetadata {
     this.organizerPin,
     this.hasRemotePin = false,
     this.lastSyncedAt,
+    this.pendingCloudSync = false,
     this.syncMode = 'local_only',
   });
 
@@ -542,6 +577,7 @@ class CloudSyncMetadata {
     bool clearOrganizerPin = false,
     bool? hasRemotePin,
     DateTime? lastSyncedAt,
+    bool? pendingCloudSync,
     String? syncMode,
   }) {
     return CloudSyncMetadata(
@@ -554,6 +590,7 @@ class CloudSyncMetadata {
           : (organizerPin ?? this.organizerPin),
       hasRemotePin: hasRemotePin ?? this.hasRemotePin,
       lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
+      pendingCloudSync: pendingCloudSync ?? this.pendingCloudSync,
       syncMode: syncMode ?? this.syncMode,
     );
   }
@@ -568,6 +605,7 @@ class CloudSyncMetadata {
       organizerPin: null,
       hasRemotePin: hasRemotePin || (organizerPin?.isNotEmpty ?? false),
       lastSyncedAt: lastSyncedAt,
+      pendingCloudSync: false,
       syncMode: onlineSyncEnabled ? 'online_follower' : syncMode,
     );
   }
@@ -580,6 +618,7 @@ class CloudSyncMetadata {
         'organizerPin': organizerPin,
         'hasRemotePin': hasRemotePin,
         'lastSyncedAt': lastSyncedAt?.toIso8601String(),
+        'pendingCloudSync': pendingCloudSync,
         'syncMode': syncMode,
       };
 
@@ -594,6 +633,7 @@ class CloudSyncMetadata {
       lastSyncedAt: json['lastSyncedAt'] != null
           ? DateTime.tryParse(json['lastSyncedAt'] as String)
           : null,
+      pendingCloudSync: json['pendingCloudSync'] as bool? ?? false,
       syncMode: json['syncMode'] as String? ?? 'local_only',
     );
   }

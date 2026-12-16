@@ -333,4 +333,19 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get clearMatchBtn => 'Limpiar / Reabrir partido';
+
+  @override
+  String get filterAgenda => 'Agenda';
+
+  @override
+  String get saveAndNextBtn => 'Guardar y sig.';
+
+  @override
+  String get withdrawnLabel => 'Retirado';
+
+  @override
+  String get swapGroupsBtn => 'Intercambiar grupos';
+
+  @override
+  String get regenerateBtn => 'Regenerar';
 }

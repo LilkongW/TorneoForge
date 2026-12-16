@@ -16,6 +16,8 @@ class TournamentEngine {
     required TournamentFormatConfig formatConfig,
     required List<String> participantNames,
     int? randomSeed,
+    bool enableOnlineSync = true,
+    String? organizerPin,
   }) {
     final now = DateTime.now();
     final cleanedNames = participantNames
@@ -87,9 +89,13 @@ class TournamentEngine {
     }
 
     final id = _uuid.v4();
+    final code = generateShareCode(seed: randomSeed);
+    final cleanPin = (organizerPin != null && organizerPin.trim().isNotEmpty)
+        ? organizerPin.trim()
+        : null;
     return Tournament(
       id: id,
-      shareCode: generateShareCode(seed: randomSeed),
+      shareCode: code,
       name: name.trim(),
       description: description?.trim().isEmpty == true ? null : description?.trim(),
       isTeamMode: isTeamMode,
@@ -101,8 +107,14 @@ class TournamentEngine {
       createdAt: now,
       updatedAt: now,
       cloudSync: CloudSyncMetadata(
+        onlineSyncEnabled: enableOnlineSync,
+        cloudTournamentId: enableOnlineSync ? code : null,
         isCreator: true,
         creatorToken: _uuid.v4(),
+        organizerPin: enableOnlineSync ? cleanPin : null,
+        hasRemotePin: enableOnlineSync && cleanPin != null,
+        pendingCloudSync: enableOnlineSync,
+        syncMode: enableOnlineSync ? 'online_creator' : 'local_only',
       ),
     );
   }
@@ -679,6 +691,9 @@ class TournamentEngine {
   }
 
   /// Records or updates a match score and automatically advances winners/losers in brackets.
+  ///
+  /// When [partialLegOnly] is true on a two-legged match, stores leg 1 inside [sets]
+  /// without marking the tie completed or advancing winners yet.
   static Tournament recordMatchResult({
     required Tournament tournament,
     required String matchId,
@@ -687,6 +702,8 @@ class TournamentEngine {
     List<SetScore> sets = const [],
     List<ScorerEntry>? scorers,
     bool forceDraw = false,
+    bool isWalkover = false,
+    bool partialLegOnly = false,
     String? tiebreakWinnerId,
     String? notes,
   }) {
@@ -697,6 +714,34 @@ class TournamentEngine {
     final match = matches[idx];
     if (match.isBye || match.homeId == null || match.awayId == null) {
       return tournament;
+    }
+
+    if (partialLegOnly && match.isTwoLegged && sets.isNotEmpty) {
+      final map = {for (final m in matches) m.id: m};
+      final order = matches.map((m) => m.id).toList();
+      if (match.isCompleted && match.winnerId != null) {
+        _clearDownstreamFromMatch(map, match);
+      }
+      final leg1 = sets.first;
+      map[match.id] = match.copyWith(
+        homeScore: leg1.home.toDouble(),
+        awayScore: leg1.away.toDouble(),
+        sets: [leg1],
+        scorers: scorers ?? match.scorers,
+        isCompleted: false,
+        isDraw: false,
+        isWalkover: false,
+        winnerId: null,
+        notes: notes ?? match.notes,
+      );
+      var finalMatches = [for (final id in order) map[id]!];
+      if (tournament.format == TournamentFormat.doubleElimination) {
+        finalMatches = _propagateDoubleElimByes(finalMatches);
+      }
+      return tournament.copyWith(
+        matches: finalMatches,
+        updatedAt: DateTime.now(),
+      );
     }
 
     double? resolvedHome = homeScore;
@@ -783,6 +828,7 @@ class TournamentEngine {
       scorers: scorers ?? match.scorers,
       isCompleted: true,
       isDraw: isDraw,
+      isWalkover: isWalkover,
       winnerId: winnerId,
       notes: notes ?? match.notes,
     );
@@ -874,6 +920,7 @@ class TournamentEngine {
       scorers: const [],
       isCompleted: false,
       isDraw: false,
+      isWalkover: false,
       winnerId: null,
       notes: null,
     );
@@ -1001,12 +1048,35 @@ class TournamentEngine {
     return list;
   }
 
-  /// Sets or clears date/time, venue, and reminder override for a match.
+  /// Returns distinct known scorer names for [participantId] across all matches.
+  static List<String> knownScorersForParticipant(
+    Tournament tournament,
+    String participantId,
+  ) {
+    final counts = <String, (String, int)>{};
+    for (final m in tournament.matches) {
+      for (final s in m.scorers) {
+        if (s.participantId != participantId) continue;
+        final clean = s.playerName.trim();
+        if (clean.isEmpty) continue;
+        final key = clean.toLowerCase();
+        final prev = counts[key];
+        counts[key] = (prev?.$1 ?? clean, (prev?.$2 ?? 0) + s.count);
+      }
+    }
+    final list = counts.values.toList()
+      ..sort((a, b) => b.$2.compareTo(a.$2));
+    return list.map((e) => e.$1).toList();
+  }
+
+  /// Sets or clears date/time, venue, second-leg schedule, and reminder override for a match.
   static Tournament scheduleMatch({
     required Tournament tournament,
     required String matchId,
     DateTime? scheduledAt,
     String? venue,
+    DateTime? secondLegScheduledAt,
+    String? secondLegVenue,
     int? reminderMinutesOverride,
   }) {
     final matches = tournament.matches.map((m) {
@@ -1014,6 +1084,10 @@ class TournamentEngine {
       return m.copyWith(
         scheduledAt: scheduledAt,
         venue: venue?.trim().isEmpty == true ? null : venue?.trim(),
+        secondLegScheduledAt: secondLegScheduledAt,
+        secondLegVenue: secondLegVenue?.trim().isEmpty == true
+            ? null
+            : secondLegVenue?.trim(),
         reminderMinutesOverride: reminderMinutesOverride,
       );
     }).toList();
@@ -1033,6 +1107,7 @@ class TournamentEngine {
     int fieldCount = 1,
     String fieldPrefix = 'Cancha',
     int? reminderMinutesOverride,
+    bool onlyUnscheduled = false,
   }) {
     final safeFields = max(1, fieldCount);
     final safeInterval = max(0, intervalMinutes);
@@ -1040,6 +1115,7 @@ class TournamentEngine {
 
     final updatedMatches = tournament.matches.map((m) {
       if (m.isBye || m.isCompleted) return m;
+      if (onlyUnscheduled && m.scheduledAt != null) return m;
       final lbl = m.roundLabel ?? 'Ronda ${m.round}';
       if (lbl != roundLabel) return m;
 
@@ -1061,6 +1137,308 @@ class TournamentEngine {
     return tournament.copyWith(
       matches: updatedMatches,
       updatedAt: DateTime.now(),
+    );
+  }
+
+  /// Detects pending matches scheduled at the same venue within [overlapMinutes].
+  static List<(MatchRecord, MatchRecord)> findScheduleConflicts(
+    Tournament tournament, {
+    int overlapMinutes = 45,
+  }) {
+    final scheduled = tournament.matches
+        .where(
+          (m) =>
+              !m.isBye &&
+              !m.isCompleted &&
+              m.scheduledAt != null &&
+              m.venue != null &&
+              m.venue!.trim().isNotEmpty,
+        )
+        .toList();
+    final conflicts = <(MatchRecord, MatchRecord)>[];
+    for (var i = 0; i < scheduled.length; i++) {
+      for (var j = i + 1; j < scheduled.length; j++) {
+        final a = scheduled[i];
+        final b = scheduled[j];
+        if (a.venue!.trim().toLowerCase() != b.venue!.trim().toLowerCase()) {
+          continue;
+        }
+        final diff = a.scheduledAt!.difference(b.scheduledAt!).abs().inMinutes;
+        if (diff < overlapMinutes) {
+          conflicts.add((a, b));
+        }
+      }
+    }
+    return conflicts;
+  }
+
+  /// Marks a participant as dropped/withdrawn (or reactivates them), optionally
+  /// forfeiting their pending matches by walkover.
+  static Tournament toggleParticipantDropped({
+    required Tournament tournament,
+    required String participantId,
+    required bool dropped,
+    bool forfeitPendingMatches = false,
+  }) {
+    final updatedParticipants = tournament.participants
+        .map(
+          (p) => p.id == participantId ? p.copyWith(isDropped: dropped) : p,
+        )
+        .toList();
+    var next = tournament.copyWith(
+      participants: updatedParticipants,
+      updatedAt: DateTime.now(),
+    );
+
+    if (dropped && forfeitPendingMatches) {
+      final walkoverScore = next.sport.effectiveWalkoverScore(3);
+      final pendingIds = next.matches
+          .where(
+            (m) =>
+                !m.isBye &&
+                !m.isCompleted &&
+                m.isPlayable &&
+                (m.homeId == participantId || m.awayId == participantId),
+          )
+          .map((m) => m.id)
+          .toList();
+      for (final mid in pendingIds) {
+        final m = next.matches.firstWhere((x) => x.id == mid);
+        final homeWon = m.awayId == participantId;
+        final sets = next.sport.scoreInputMode == ScoreInputMode.sets
+            ? List.generate(
+                (next.sport.bestOfSets + 1) ~/ 2,
+                (_) => SetScore(
+                  home: homeWon ? walkoverScore : 0,
+                  away: homeWon ? 0 : walkoverScore,
+                ),
+              )
+            : const <SetScore>[];
+        next = recordMatchResult(
+          tournament: next,
+          matchId: mid,
+          homeScore: homeWon ? walkoverScore.toDouble() : 0.0,
+          awayScore: homeWon ? 0.0 : walkoverScore.toDouble(),
+          sets: sets,
+          isWalkover: true,
+          notes: 'W.O. por retiro',
+        );
+      }
+    }
+
+    return next;
+  }
+
+  /// Swaps two participants' groups before any match has been played and rebuilds group matches.
+  static Tournament swapParticipantGroups({
+    required Tournament tournament,
+    required String participantAId,
+    required String participantBId,
+  }) {
+    if (tournament.format != TournamentFormat.groupsAndPlayoffs ||
+        tournament.completedPlayableMatches > 0) {
+      return tournament;
+    }
+    final pA = tournament.participantById(participantAId);
+    final pB = tournament.participantById(participantBId);
+    if (pA == null || pB == null || pA.groupId == pB.groupId) {
+      return tournament;
+    }
+    final updatedParticipants = tournament.participants.map((p) {
+      if (p.id == participantAId) return p.copyWith(groupId: pB.groupId);
+      if (p.id == participantBId) return p.copyWith(groupId: pA.groupId);
+      return p;
+    }).toList();
+    final matches = generateGroupStageMatches(
+      participants: updatedParticipants,
+      roundsMultiplier: tournament.formatConfig.leagueRounds,
+    );
+    return tournament.copyWith(
+      participants: updatedParticipants,
+      matches: matches,
+      updatedAt: DateTime.now(),
+    );
+  }
+
+  /// True when group stage standings no longer match the qualifiers placed in playoffs.
+  static bool detectStalePlayoffs(Tournament tournament) {
+    if (tournament.format != TournamentFormat.groupsAndPlayoffs ||
+        !tournament.playoffsGenerated) {
+      return false;
+    }
+    final rebuilt = generatePlayoffsFromGroups(tournament);
+    final curFirstRound = tournament.matches
+        .where((m) => m.stage == MatchStage.winners)
+        .toList()
+      ..sort((a, b) => a.round.compareTo(b.round));
+    final newFirstRound = rebuilt.matches
+        .where((m) => m.stage == MatchStage.winners)
+        .toList()
+      ..sort((a, b) => a.round.compareTo(b.round));
+    if (curFirstRound.isEmpty || newFirstRound.isEmpty) return false;
+    final minRound = curFirstRound.first.round;
+    final curSlots = curFirstRound
+        .where((m) => m.round == minRound)
+        .expand((m) => [m.homeId, m.awayId])
+        .toList();
+    final newSlots = newFirstRound
+        .where((m) => m.round == minRound)
+        .expand((m) => [m.homeId, m.awayId])
+        .toList();
+    if (curSlots.length != newSlots.length) return true;
+    for (var i = 0; i < curSlots.length; i++) {
+      if (curSlots[i] != newSlots[i]) return true;
+    }
+    return false;
+  }
+
+  static bool _sameSetScores(List<SetScore> a, List<SetScore> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].home != b[i].home || a[i].away != b[i].away) return false;
+    }
+    return true;
+  }
+
+  static bool _sameScorers(List<ScorerEntry> a, List<ScorerEntry> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].playerName != b[i].playerName ||
+          a[i].participantId != b[i].participantId ||
+          a[i].count != b[i].count) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  static bool _sameMatchState(MatchRecord a, MatchRecord b) {
+    return a.id == b.id &&
+        a.isBye == b.isBye &&
+        a.isCompleted == b.isCompleted &&
+        a.homeScore == b.homeScore &&
+        a.awayScore == b.awayScore &&
+        a.winnerId == b.winnerId &&
+        a.isDraw == b.isDraw &&
+        a.isWalkover == b.isWalkover &&
+        a.homeId == b.homeId &&
+        a.awayId == b.awayId &&
+        a.scheduledAt == b.scheduledAt &&
+        a.venue == b.venue &&
+        a.secondLegScheduledAt == b.secondLegScheduledAt &&
+        a.secondLegVenue == b.secondLegVenue &&
+        a.notes == b.notes &&
+        _sameSetScores(a.sets, b.sets) &&
+        _sameScorers(a.scorers, b.scorers);
+  }
+
+  static bool _sameParticipants(List<Participant> a, List<Participant> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].id != b[i].id ||
+          a[i].name != b[i].name ||
+          a[i].seed != b[i].seed ||
+          a[i].groupId != b[i].groupId ||
+          a[i].tag != b[i].tag ||
+          a[i].colorValue != b[i].colorValue ||
+          a[i].isDropped != b[i].isDropped) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  static bool _sameMatchList(List<MatchRecord> a, List<MatchRecord> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!_sameMatchState(a[i], b[i])) return false;
+    }
+    return true;
+  }
+
+  /// Returns true when two snapshots differ in tournament data, participants, or matches.
+  static bool hasSnapshotDifference(Tournament a, Tournament b) {
+    return a.name != b.name ||
+        a.description != b.description ||
+        a.playoffsGenerated != b.playoffsGenerated ||
+        !_sameParticipants(a.participants, b.participants) ||
+        !_sameMatchList(a.matches, b.matches);
+  }
+
+  /// Three-way merge for concurrent organizer/PIN edits across different courts.
+  static Tournament mergeConcurrentUpdates({
+    required Tournament base,
+    required Tournament local,
+    required Tournament remote,
+  }) {
+    final mergedName =
+        (local.name == base.name && remote.name != base.name) ? remote.name : local.name;
+    final mergedDescription =
+        (local.description == base.description && remote.description != base.description)
+            ? remote.description
+            : local.description;
+    final mergedParticipants =
+        (_sameParticipants(base.participants, local.participants) &&
+                !_sameParticipants(base.participants, remote.participants))
+            ? remote.participants
+            : local.participants;
+
+    final localMatchesUnchanged = _sameMatchList(base.matches, local.matches);
+    final remoteMatchesChanged = !_sameMatchList(base.matches, remote.matches);
+    final List<MatchRecord> mergedMatches;
+    final bool mergedPlayoffsGenerated;
+
+    if (localMatchesUnchanged && remoteMatchesChanged) {
+      mergedMatches = List<MatchRecord>.from(remote.matches);
+      mergedPlayoffsGenerated = remote.playoffsGenerated;
+    } else {
+      final baseById = {for (final m in base.matches) m.id: m};
+      final localById = {for (final m in local.matches) m.id: m};
+      final remoteById = {for (final m in remote.matches) m.id: m};
+
+      final orderedIds = <String>[];
+      final seen = <String>{};
+      for (final m in [...remote.matches, ...local.matches]) {
+        if (seen.add(m.id)) orderedIds.add(m.id);
+      }
+
+      mergedMatches = <MatchRecord>[];
+      for (final id in orderedIds) {
+        final b = baseById[id];
+        final l = localById[id];
+        final r = remoteById[id];
+        if (l == null && r != null) {
+          mergedMatches.add(r);
+        } else if (r == null && l != null) {
+          mergedMatches.add(l);
+        } else if (l != null && r != null) {
+          if (b == null) {
+            mergedMatches.add(l);
+          } else {
+            final localChanged = !_sameMatchState(b, l);
+            final remoteChanged = !_sameMatchState(b, r);
+            if (localChanged && !remoteChanged) {
+              mergedMatches.add(l);
+            } else if (!localChanged && remoteChanged) {
+              mergedMatches.add(r);
+            } else {
+              mergedMatches.add(l);
+            }
+          }
+        }
+      }
+      mergedPlayoffsGenerated = local.playoffsGenerated || remote.playoffsGenerated;
+    }
+
+    return local.copyWith(
+      name: mergedName,
+      description: mergedDescription,
+      participants: mergedParticipants,
+      matches: mergedMatches,
+      playoffsGenerated: mergedPlayoffsGenerated,
+      updatedAt: remote.updatedAt.isAfter(local.updatedAt)
+          ? remote.updatedAt
+          : local.updatedAt,
     );
   }
 
@@ -1175,6 +1553,7 @@ class TournamentEngine {
   static Tournament duplicateTournament({
     required Tournament tournament,
     String? newName,
+    bool? enableOnlineSync,
   }) {
     final orderedParticipants = List<Participant>.from(tournament.participants)
       ..sort((a, b) => a.seed.compareTo(b.seed));
@@ -1190,6 +1569,8 @@ class TournamentEngine {
         seedingMode: SeedingMode.ordered,
       ),
       participantNames: orderedParticipants.map((p) => p.name).toList(),
+      enableOnlineSync:
+          enableOnlineSync ?? tournament.cloudSync.onlineSyncEnabled,
     );
   }
 
@@ -1318,24 +1699,32 @@ class TournamentEngine {
   }
 
   /// Generates the next Swiss round pairing players with closest points without rematches.
+  ///
+  /// Uses top-half vs bottom-half pairing within score tiers (Dutch style) and
+  /// balances White/Black colors for chess-like outcome sports.
   static List<MatchRecord> generateSwissRound({
     required List<Participant> participants,
     required List<MatchRecord> existingMatches,
     required SportConfig sport,
     required int roundNumber,
   }) {
-    if (participants.length < 2) return const [];
+    final activeParticipants = participants.where((p) => !p.isDropped).toList();
+    if (activeParticipants.length < 2) return const [];
 
     final standings = calculateStandings(
-      participants: participants,
+      participants: activeParticipants,
       matches: existingMatches,
       sport: sport,
     );
 
-    // Track past opponents and past BYEs
+    // Track past opponents, color balance (Whites - Blacks), and past BYEs
     final playedOpponents = <String, Set<String>>{
-      for (final p in participants) p.id: <String>{},
+      for (final p in activeParticipants) p.id: <String>{},
     };
+    final whiteBalance = <String, int>{
+      for (final p in activeParticipants) p.id: 0,
+    };
+    final lastColor = <String, int>{}; // +1 White, -1 Black
     final hadBye = <String>{};
 
     for (final m in existingMatches) {
@@ -1344,14 +1733,19 @@ class TournamentEngine {
       } else if (m.homeId != null && m.awayId != null) {
         playedOpponents[m.homeId!]?.add(m.awayId!);
         playedOpponents[m.awayId!]?.add(m.homeId!);
+        whiteBalance[m.homeId!] = (whiteBalance[m.homeId!] ?? 0) + 1;
+        whiteBalance[m.awayId!] = (whiteBalance[m.awayId!] ?? 0) - 1;
+        lastColor[m.homeId!] = 1;
+        lastColor[m.awayId!] = -1;
       }
     }
 
+    final pointsById = {for (final s in standings) s.participant.id: s.points};
     final ordered = standings.map((s) => s.participant).toList();
     final newMatches = <MatchRecord>[];
     var order = 0;
 
-    // Assign BYE first if odd number of participants (lowest ranked without prior BYE)
+    // Assign BYE first if odd number of active participants (lowest ranked without prior BYE)
     if (ordered.length.isOdd) {
       var byeIdx = ordered.length - 1;
       for (var i = ordered.length - 1; i >= 0; i--) {
@@ -1380,9 +1774,24 @@ class TournamentEngine {
       );
     }
 
-    // Backtracking matcher to guarantee no rematches when possible
-    final pairs = _findSwissPairs(ordered, playedOpponents);
+    // Backtracking matcher with Dutch-style half-split preference and no rematches
+    final pairs = _findSwissPairs(ordered, playedOpponents, pointsById);
     for (final pair in pairs) {
+      var pHome = pair.$1;
+      var pAway = pair.$2;
+      if (sport.scoreInputMode == ScoreInputMode.chessOutcome) {
+        final b1 = whiteBalance[pHome.id] ?? 0;
+        final b2 = whiteBalance[pAway.id] ?? 0;
+        final l1 = lastColor[pHome.id] ?? 0;
+        final l2 = lastColor[pAway.id] ?? 0;
+        // Prefer giving White to player with fewer Whites or who played Black last
+        final swap = (b1 > b2) || (b1 == b2 && l1 == 1 && l2 != 1);
+        if (swap) {
+          final tmp = pHome;
+          pHome = pAway;
+          pAway = tmp;
+        }
+      }
       newMatches.add(
         MatchRecord(
           id: _uuid.v4(),
@@ -1390,8 +1799,8 @@ class TournamentEngine {
           round: roundNumber,
           orderInRound: order++,
           roundLabel: 'Ronda $roundNumber',
-          homeId: pair.$1.id,
-          awayId: pair.$2.id,
+          homeId: pHome.id,
+          awayId: pAway.id,
         ),
       );
     }
@@ -1425,9 +1834,46 @@ class TournamentEngine {
   static List<(Participant, Participant)> _findSwissPairs(
     List<Participant> ordered,
     Map<String, Set<String>> playedOpponents,
+    Map<String, double> pointsById,
   ) {
     final result = <(Participant, Participant)>[];
     final used = <int>{};
+
+    // Build Dutch-style candidate order for index [first]:
+    // Prefer top-half vs bottom-half within the same score tier first, then closest lower players.
+    List<int> candidatesFor(int first) {
+      final firstPts = pointsById[ordered[first].id] ?? 0;
+      var bracketEnd = first;
+      while (bracketEnd + 1 < ordered.length &&
+          (pointsById[ordered[bracketEnd + 1].id] ?? 0) == firstPts) {
+        bracketEnd++;
+      }
+      final remainingInBracket = <int>[
+        for (var idx = first + 1; idx <= bracketEnd; idx++)
+          if (!used.contains(idx)) idx,
+      ];
+      final preferredBracketOrder = <int>[];
+      if (remainingInBracket.isNotEmpty) {
+        // Target offset is roughly half of the bracket size (e.g. 1 vs 5 in an 8-player bracket)
+        final idealShift = max(0, (remainingInBracket.length - 1) ~/ 2);
+        final visitedLocal = <int>{};
+        for (var d = 0; d < remainingInBracket.length; d++) {
+          final up = idealShift + d;
+          final down = idealShift - d;
+          if (up < remainingInBracket.length && visitedLocal.add(up)) {
+            preferredBracketOrder.add(remainingInBracket[up]);
+          }
+          if (down >= 0 && visitedLocal.add(down)) {
+            preferredBracketOrder.add(remainingInBracket[down]);
+          }
+        }
+      }
+      final outsideBracket = <int>[
+        for (var idx = bracketEnd + 1; idx < ordered.length; idx++)
+          if (!used.contains(idx)) idx,
+      ];
+      return [...preferredBracketOrder, ...outsideBracket];
+    }
 
     bool backtrack(bool allowRematch) {
       if (used.length == ordered.length) return true;
@@ -1441,8 +1887,7 @@ class TournamentEngine {
       if (first == -1) return true;
       used.add(first);
 
-      for (var j = first + 1; j < ordered.length; j++) {
-        if (used.contains(j)) continue;
+      for (final j in candidatesFor(first)) {
         final alreadyPlayed =
             playedOpponents[ordered[first].id]?.contains(ordered[j].id) ?? false;
         if (!allowRematch && alreadyPlayed) continue;
@@ -1467,7 +1912,41 @@ class TournamentEngine {
     return result;
   }
 
-  /// Calculates full standings sorted by [sport.tiebreakers].
+  static (double, double) _resolveMatchPoints({
+    required MatchRecord m,
+    required SportConfig sport,
+  }) {
+    final homeWon = m.winnerId == m.homeId;
+    if (m.isDraw) {
+      return (sport.drawPoints, sport.drawPoints);
+    }
+    if (m.isWalkover) {
+      return homeWon ? (sport.winPoints, 0.0) : (0.0, sport.winPoints);
+    }
+    if (sport.volleyballPointRule &&
+        sport.scoreInputMode == ScoreInputMode.sets &&
+        m.sets.isNotEmpty &&
+        sport.winPoints >= 3) {
+      var homeSets = 0;
+      var awaySets = 0;
+      for (final s in m.sets) {
+        if (s.home > s.away) homeSets++;
+        if (s.away > s.home) awaySets++;
+      }
+      if (homeSets + awaySets == sport.bestOfSets &&
+          (homeSets - awaySets).abs() == 1) {
+        final winPts = max(1.0, sport.winPoints - 1.0);
+        final lossPts = sport.lossPoints + 1.0;
+        return homeWon ? (winPts, lossPts) : (lossPts, winPts);
+      }
+    }
+    return homeWon
+        ? (sport.winPoints, sport.lossPoints)
+        : (sport.lossPoints, sport.winPoints);
+  }
+
+  /// Calculates full standings sorted by [sport.tiebreakers] with transitive
+  /// multi-way head-to-head mini-tables and BYE-adjusted Buchholz.
   static List<StandingEntry> calculateStandings({
     required List<Participant> participants,
     required List<MatchRecord> matches,
@@ -1487,6 +1966,8 @@ class TournamentEngine {
           st.played++;
           st.wins++;
           st.points += sport.winPoints;
+          st.byeCount++;
+          st.recentForm.add('W');
         }
         continue;
       }
@@ -1523,31 +2004,39 @@ class TournamentEngine {
         away.scoreAgainst += hScore;
       }
 
+      final (homePts, awayPts) = _resolveMatchPoints(m: m, sport: sport);
+
       if (m.isDraw) {
         home.draws++;
         away.draws++;
-        home.points += sport.drawPoints;
-        away.points += sport.drawPoints;
+        home.points += homePts;
+        away.points += awayPts;
         home.opponentOutcomes.add((m.awayId!, 0.5));
         away.opponentOutcomes.add((m.homeId!, 0.5));
+        home.recentForm.add('D');
+        away.recentForm.add('D');
       } else if (m.winnerId == m.homeId) {
         home.wins++;
         away.losses++;
-        home.points += sport.winPoints;
-        away.points += sport.lossPoints;
+        home.points += homePts;
+        away.points += awayPts;
         home.opponentOutcomes.add((m.awayId!, 1.0));
         away.opponentOutcomes.add((m.homeId!, 0.0));
+        home.recentForm.add('W');
+        away.recentForm.add('L');
       } else if (m.winnerId == m.awayId) {
         away.wins++;
         home.losses++;
-        away.points += sport.winPoints;
-        home.points += sport.lossPoints;
+        away.points += awayPts;
+        home.points += homePts;
         away.opponentOutcomes.add((m.homeId!, 1.0));
         home.opponentOutcomes.add((m.awayId!, 0.0));
+        away.recentForm.add('W');
+        home.recentForm.add('L');
       }
     }
 
-    // Compute Buchholz & Sonneborn-Berger
+    // Compute Buchholz & Sonneborn-Berger (adjusting BYEs with player's average opponent score)
     for (final st in stats.values) {
       var bhz = 0.0;
       var sb = 0.0;
@@ -1556,20 +2045,113 @@ class TournamentEngine {
         bhz += oppPts;
         sb += oppPts * mult;
       }
+      if (st.byeCount > 0 && st.opponentOutcomes.isNotEmpty) {
+        final avgOpp = bhz / st.opponentOutcomes.length;
+        bhz += avgOpp * st.byeCount;
+      }
       st.buchholz = bhz;
       st.sonnebornBerger = sb;
     }
 
     final entries = stats.values.map((s) => s.toEntry()).toList();
-    entries.sort((a, b) => _compareStandings(a, b, completedMatches, sport));
+    final h2hStats = _buildMultiWayH2HStats(entries, completedMatches, sport);
+    entries.sort(
+      (a, b) => _compareStandings(a, b, sport, h2hStats),
+    );
     return entries;
+  }
+
+  /// Precomputes mini-table stats per tie-group for any criteria preceding [headToHead],
+  /// guaranteeing a strictly transitive comparator even on 3+ way circular ties.
+  static Map<String, _H2HMiniStats> _buildMultiWayH2HStats(
+    List<StandingEntry> entries,
+    List<MatchRecord> completedMatches,
+    SportConfig sport,
+  ) {
+    final h2hIdx = sport.tiebreakers.indexOf(TiebreakerType.headToHead);
+    if (h2hIdx == -1 || entries.length < 2) return const {};
+
+    final preCriteria = sport.tiebreakers.sublist(0, h2hIdx);
+    String bucketKey(StandingEntry e) {
+      if (preCriteria.isEmpty) return 'ALL';
+      return preCriteria.map((tb) {
+        switch (tb) {
+          case TiebreakerType.points:
+            return e.points.toStringAsFixed(3);
+          case TiebreakerType.scoreDiff:
+            return e.scoreDiff.toStringAsFixed(3);
+          case TiebreakerType.scoreFor:
+            return e.scoreFor.toStringAsFixed(3);
+          case TiebreakerType.wins:
+            return '${e.wins}';
+          case TiebreakerType.setsDiff:
+            return '${e.setsDiff}';
+          case TiebreakerType.setsFor:
+            return '${e.setsFor}';
+          case TiebreakerType.buchholz:
+            return e.buchholz.toStringAsFixed(3);
+          case TiebreakerType.sonnebornBerger:
+            return e.sonnebornBerger.toStringAsFixed(3);
+          case TiebreakerType.headToHead:
+            return '0';
+        }
+      }).join('|');
+    }
+
+    final groups = <String, List<String>>{};
+    for (final e in entries) {
+      groups.putIfAbsent(bucketKey(e), () => []).add(e.participant.id);
+    }
+
+    final result = <String, _H2HMiniStats>{};
+    for (final ids in groups.values) {
+      if (ids.length < 2) continue;
+      final idSet = ids.toSet();
+      final mini = <String, _H2HMiniStats>{
+        for (final id in ids) id: _H2HMiniStats(),
+      };
+      for (final m in completedMatches) {
+        if (m.isBye || m.homeId == null || m.awayId == null) continue;
+        if (!idSet.contains(m.homeId) || !idSet.contains(m.awayId)) continue;
+        final hMini = mini[m.homeId!]!;
+        final aMini = mini[m.awayId!]!;
+        final (hPts, aPts) = _resolveMatchPoints(m: m, sport: sport);
+        hMini.points += hPts;
+        aMini.points += aPts;
+
+        if (sport.scoreInputMode == ScoreInputMode.sets && m.sets.isNotEmpty) {
+          for (final s in m.sets) {
+            hMini.scoreFor += s.home;
+            hMini.scoreDiff += (s.home - s.away);
+            aMini.scoreFor += s.away;
+            aMini.scoreDiff += (s.away - s.home);
+            if (s.home > s.away) {
+              hMini.setsDiff++;
+              aMini.setsDiff--;
+            } else if (s.away > s.home) {
+              aMini.setsDiff++;
+              hMini.setsDiff--;
+            }
+          }
+        } else {
+          final h = m.homeScore ?? 0;
+          final a = m.awayScore ?? 0;
+          hMini.scoreFor += h;
+          hMini.scoreDiff += (h - a);
+          aMini.scoreFor += a;
+          aMini.scoreDiff += (a - h);
+        }
+      }
+      result.addAll(mini);
+    }
+    return result;
   }
 
   static int _compareStandings(
     StandingEntry a,
     StandingEntry b,
-    List<MatchRecord> completedMatches,
     SportConfig sport,
+    Map<String, _H2HMiniStats> h2hStats,
   ) {
     for (final tb in sport.tiebreakers) {
       int cmp = 0;
@@ -1599,51 +2181,19 @@ class TournamentEngine {
           cmp = b.sonnebornBerger.compareTo(a.sonnebornBerger);
           break;
         case TiebreakerType.headToHead:
-          cmp = _headToHeadCompare(
-            a.participant.id,
-            b.participant.id,
-            completedMatches,
-          );
+          final ma = h2hStats[a.participant.id];
+          final mb = h2hStats[b.participant.id];
+          if (ma != null && mb != null) {
+            cmp = mb.points.compareTo(ma.points);
+            if (cmp == 0) cmp = mb.setsDiff.compareTo(ma.setsDiff);
+            if (cmp == 0) cmp = mb.scoreDiff.compareTo(ma.scoreDiff);
+            if (cmp == 0) cmp = mb.scoreFor.compareTo(ma.scoreFor);
+          }
           break;
       }
       if (cmp != 0) return cmp;
     }
     return a.participant.seed.compareTo(b.participant.seed);
-  }
-
-  static int _headToHeadCompare(
-    String idA,
-    String idB,
-    List<MatchRecord> completedMatches,
-  ) {
-    var scoreA = 0;
-    var scoreB = 0;
-    var diffA = 0.0;
-    var diffB = 0.0;
-    for (final m in completedMatches) {
-      if (m.isBye) continue;
-      final isAB = m.homeId == idA && m.awayId == idB;
-      final isBA = m.homeId == idB && m.awayId == idA;
-      if (!isAB && !isBA) continue;
-      if (m.winnerId == idA) scoreA += 2;
-      if (m.winnerId == idB) scoreB += 2;
-      if (m.isDraw) {
-        scoreA += 1;
-        scoreB += 1;
-      }
-      final h = m.homeScore ?? 0;
-      final a = m.awayScore ?? 0;
-      if (isAB) {
-        diffA += (h - a);
-        diffB += (a - h);
-      } else {
-        diffB += (h - a);
-        diffA += (a - h);
-      }
-    }
-    final ptsCmp = scoreB.compareTo(scoreA);
-    if (ptsCmp != 0) return ptsCmp;
-    return diffB.compareTo(diffA);
   }
 
   /// Returns champion participant if tournament is decided.
@@ -1747,12 +2297,20 @@ class TournamentEngine {
   }
 }
 
+class _H2HMiniStats {
+  double points = 0;
+  int setsDiff = 0;
+  double scoreDiff = 0;
+  double scoreFor = 0;
+}
+
 class _MutableStanding {
   final Participant participant;
   int played = 0;
   int wins = 0;
   int draws = 0;
   int losses = 0;
+  int byeCount = 0;
   double points = 0;
   double scoreFor = 0;
   double scoreAgainst = 0;
@@ -1761,6 +2319,7 @@ class _MutableStanding {
   double buchholz = 0;
   double sonnebornBerger = 0;
   final List<(String, double)> opponentOutcomes = [];
+  final List<String> recentForm = [];
 
   _MutableStanding(this.participant);
 
@@ -1777,5 +2336,8 @@ class _MutableStanding {
         setsAgainst: setsAgainst,
         buchholz: buchholz,
         sonnebornBerger: sonnebornBerger,
+        recentForm: recentForm.length <= 5
+            ? List<String>.from(recentForm)
+            : recentForm.sublist(recentForm.length - 5),
       );
 }

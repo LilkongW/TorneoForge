@@ -102,7 +102,8 @@ class NotificationService {
     return 1000 + hash;
   }
 
-  /// Schedules (or cancels if completed/disabled/past) a local reminder for [match].
+  /// Schedules (or cancels if completed/disabled/past) a local reminder for [match]
+  /// (and second leg when [match.secondLegScheduledAt] is set).
   static Future<void> scheduleMatchReminder({
     required Tournament tournament,
     required MatchRecord match,
@@ -111,61 +112,94 @@ class NotificationService {
     await initialize();
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
 
-    final notifId = matchNotificationId(match.id);
-    await _plugin.cancel(id: notifId);
-
-    final scheduledAt = match.scheduledAt;
-    if (!settings.matchRemindersEnabled ||
-        scheduledAt == null ||
-        match.isCompleted ||
-        match.isBye) {
-      return;
-    }
-
-    final minutesBefore =
-        match.reminderMinutesOverride ?? settings.defaultReminderMinutes;
-    if (minutesBefore < 0) return; // -1 means reminder disabled for this match
-
-    final triggerLocal = scheduledAt.subtract(Duration(minutes: minutesBefore));
-    final now = DateTime.now();
-    if (!triggerLocal.isAfter(now)) {
-      return;
-    }
-
-    final home = tournament.participantById(match.homeId)?.name ?? 'Local';
-    final away = tournament.participantById(match.awayId)?.name ?? 'Visitante';
-    final hh = scheduledAt.hour.toString().padLeft(2, '0');
-    final mm = scheduledAt.minute.toString().padLeft(2, '0');
-    final venueStr =
-        (match.venue != null && match.venue!.isNotEmpty) ? ' · ${match.venue}' : '';
-    final leadText = formatLeadTime(minutesBefore);
-
-    final androidDetails = AndroidNotificationDetails(
-      _matchChannelId,
-      _matchChannelName,
-      channelDescription: _matchChannelDesc,
-      importance: Importance.high,
-      priority: Priority.high,
+    await _scheduleSingleReminder(
+      notifId: matchNotificationId(match.id),
+      scheduledAt: match.scheduledAt,
+      venue: match.venue,
+      legPrefix: match.isTwoLegged ? 'Ida · ' : '',
+      tournament: tournament,
+      match: match,
+      settings: settings,
     );
 
-    final androidImpl = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
-    final canExact =
-        await androidImpl?.canScheduleExactNotifications() ?? false;
-
-    final tzTime = tz.TZDateTime.from(triggerLocal.toUtc(), tz.UTC);
-
-    await _plugin.zonedSchedule(
-      id: notifId,
-      title: '⏰ Partido en $leadText · ${tournament.name}',
-      body: '$home vs $away ($hh:$mm$venueStr)',
-      scheduledDate: tzTime,
-      notificationDetails: NotificationDetails(android: androidDetails),
-      androidScheduleMode: canExact
-          ? AndroidScheduleMode.exactAllowWhileIdle
-          : AndroidScheduleMode.inexactAllowWhileIdle,
-      payload: tournament.id,
+    await _scheduleSingleReminder(
+      notifId: matchNotificationId('${match.id}_leg2'),
+      scheduledAt: match.isTwoLegged ? match.secondLegScheduledAt : null,
+      venue: match.secondLegVenue,
+      legPrefix: 'Vuelta · ',
+      tournament: tournament,
+      match: match,
+      settings: settings,
     );
+  }
+
+  static Future<void> _scheduleSingleReminder({
+    required int notifId,
+    required DateTime? scheduledAt,
+    required String? venue,
+    required String legPrefix,
+    required Tournament tournament,
+    required MatchRecord match,
+    required AppSettings settings,
+  }) async {
+    try {
+      await _plugin.cancel(id: notifId);
+
+      if (!settings.matchRemindersEnabled ||
+          scheduledAt == null ||
+          match.isCompleted ||
+          match.isBye) {
+        return;
+      }
+
+      final minutesBefore =
+          match.reminderMinutesOverride ?? settings.defaultReminderMinutes;
+      if (minutesBefore < 0) return;
+
+      final triggerLocal = scheduledAt.subtract(Duration(minutes: minutesBefore));
+      final now = DateTime.now();
+      if (!triggerLocal.isAfter(now)) {
+        return;
+      }
+
+      final home = tournament.participantById(match.homeId)?.name ?? 'Local';
+      final away =
+          tournament.participantById(match.awayId)?.name ?? 'Visitante';
+      final hh = scheduledAt.hour.toString().padLeft(2, '0');
+      final mm = scheduledAt.minute.toString().padLeft(2, '0');
+      final venueStr = (venue != null && venue.isNotEmpty) ? ' · $venue' : '';
+      final leadText = formatLeadTime(minutesBefore);
+
+      const androidDetails = AndroidNotificationDetails(
+        _matchChannelId,
+        _matchChannelName,
+        channelDescription: _matchChannelDesc,
+        importance: Importance.high,
+        priority: Priority.high,
+      );
+
+      final androidImpl = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      final canExact =
+          await androidImpl?.canScheduleExactNotifications() ?? false;
+
+      final tzTime = tz.TZDateTime.from(triggerLocal.toUtc(), tz.UTC);
+
+      await _plugin.zonedSchedule(
+        id: notifId,
+        title: '⏰ ${legPrefix}Partido en $leadText · ${tournament.name}',
+        body: '$home vs $away ($hh:$mm$venueStr)',
+        scheduledDate: tzTime,
+        notificationDetails:
+            const NotificationDetails(android: androidDetails),
+        androidScheduleMode: canExact
+            ? AndroidScheduleMode.exactAllowWhileIdle
+            : AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: tournament.id,
+      );
+    } catch (_) {
+      // Safe no-op when plugin channels or alarm permissions are unavailable.
+    }
   }
 
   static Future<void> syncTournamentReminders({
@@ -173,7 +207,9 @@ class NotificationService {
     required AppSettings settings,
   }) async {
     for (final m in tournament.matches) {
-      if (m.scheduledAt != null || m.isCompleted) {
+      if (m.scheduledAt != null ||
+          m.secondLegScheduledAt != null ||
+          m.isCompleted) {
         await scheduleMatchReminder(
           tournament: tournament,
           match: m,
@@ -186,9 +222,12 @@ class NotificationService {
   static Future<void> cancelTournamentReminders(Tournament tournament) async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     await initialize();
-    for (final m in tournament.matches) {
-      await _plugin.cancel(id: matchNotificationId(m.id));
-    }
+    try {
+      for (final m in tournament.matches) {
+        await _plugin.cancel(id: matchNotificationId(m.id));
+        await _plugin.cancel(id: matchNotificationId('${m.id}_leg2'));
+      }
+    } catch (_) {}
   }
 
   static Future<void> showTournamentEvents(List<TournamentEvent> events) async {
@@ -204,28 +243,30 @@ class NotificationService {
       priority: Priority.high,
     );
 
-    if (events.length <= 3) {
-      for (final ev in events) {
-        final nid = 500000 + (ev.id.hashCode & 0x0fffff);
-        await _plugin.show(
-          id: nid,
-          title: ev.title,
-          body: ev.body,
-          notificationDetails: const NotificationDetails(android: details),
-          payload: ev.tournamentId,
-        );
+    try {
+      if (events.length <= 3) {
+        for (final ev in events) {
+          final nid = 500000 + (ev.id.hashCode & 0x0fffff);
+          await _plugin.show(
+            id: nid,
+            title: ev.title,
+            body: ev.body,
+            notificationDetails: const NotificationDetails(android: details),
+            payload: ev.tournamentId,
+          );
+        }
+        return;
       }
-      return;
-    }
 
-    final first = events.first;
-    await _plugin.show(
-      id: _eventSummaryNotificationId,
-      title: '⚡ ${events.length} novedades en ${first.tournamentName}',
-      body: '${first.body} (y ${events.length - 1} cambios más)',
-      notificationDetails: const NotificationDetails(android: details),
-      payload: first.tournamentId,
-    );
+      final first = events.first;
+      await _plugin.show(
+        id: _eventSummaryNotificationId,
+        title: '⚡ ${events.length} novedades en ${first.tournamentName}',
+        body: '${first.body} (y ${events.length - 1} cambios más)',
+        notificationDetails: const NotificationDetails(android: details),
+        payload: first.tournamentId,
+      );
+    } catch (_) {}
   }
 
   static Future<void> showUpdateAvailableNotification({
@@ -242,12 +283,14 @@ class NotificationService {
       priority: Priority.defaultPriority,
     );
 
-    await _plugin.show(
-      id: _updateNotificationId,
-      title: '🚀 Nueva versión de TorneoForge disponible',
-      body: message,
-      notificationDetails: const NotificationDetails(android: details),
-    );
+    try {
+      await _plugin.show(
+        id: _updateNotificationId,
+        title: '🚀 Nueva versión de TorneoForge disponible',
+        body: message,
+        notificationDetails: const NotificationDetails(android: details),
+      );
+    } catch (_) {}
   }
 
   static Future<void> showTestNotification() async {
@@ -263,12 +306,14 @@ class NotificationService {
       priority: Priority.high,
     );
 
-    await _plugin.show(
-      id: _testNotificationId,
-      title: '🏆 Recordatorios activos en TorneoForge',
-      body: 'Así recibirás avisos antes de tus partidos y actualizaciones.',
-      notificationDetails: const NotificationDetails(android: details),
-    );
+    try {
+      await _plugin.show(
+        id: _testNotificationId,
+        title: '🏆 Recordatorios activos en TorneoForge',
+        body: 'Así recibirás avisos antes de tus partidos y actualizaciones.',
+        notificationDetails: const NotificationDetails(android: details),
+      );
+    } catch (_) {}
   }
 
   static String formatLeadTime(int minutes) {

@@ -103,5 +103,10 @@
   "saveBtn": "Guardar",
   "closeBtn": "Cerrar",
   "saveResultBtn": "Guardar Resultado",
-  "clearMatchBtn": "Limpiar / Reabrir partido"
+  "clearMatchBtn": "Limpiar / Reabrir partido",
+  "filterAgenda": "Agenda",
+  "saveAndNextBtn": "Guardar y sig.",
+  "withdrawnLabel": "Retirado",
+  "swapGroupsBtn": "Intercambiar grupos",
+  "regenerateBtn": "Regenerar"
 }

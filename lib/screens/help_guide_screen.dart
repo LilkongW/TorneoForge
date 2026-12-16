@@ -43,11 +43,11 @@ class _HelpGuideScreenState extends State<HelpGuideScreen> {
     _HelpTopic(
       icon: Icons.cloud_upload_outlined,
       title: 'Publicar Online en Vivo y compartir PIN',
-      summary: 'Cómo transmitir resultados por código TF-XXX-YYY y dar acceso a otro árbitro.',
+      summary: 'Sincronización automática por defecto y acceso de edición por PIN.',
       steps: [
-        'Abre tu torneo → pestaña Compartir → Sincronización Online en Vivo → "Publicar Online en Vivo".',
-        'Opcionalmente define un PIN (4 a 8 dígitos). Si lo dejas vacío, solo tu teléfono podrá editar.',
-        'Para seguirlo en otro teléfono: en Inicio toca el ícono # (Buscar por código) e ingresa el código TF-XXX-YYY.',
+        'Por defecto cada torneo nuevo se publica en la nube con código TF-XXX-YYY (guardando también una copia offline local). Puedes activarlo/desactivarlo al crear el torneo o en la pestaña Compartir.',
+        'Opcionalmente define un PIN (4 a 8 dígitos) al crear o en Compartir → "PIN". Quienes no tengan PIN solo podrán ver en tiempo real.',
+        'Para seguirlo en otro teléfono: escanea el QR de Compartir, toca el enlace de invitación o ingresa el código TF-XXX-YYY en Inicio.',
         'Para que otro árbitro edite resultados: abre el torneo con el código y toca "PIN" o "Desbloquear con PIN" en Compartir.',
       ],
     ),

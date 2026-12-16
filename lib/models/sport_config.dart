@@ -86,6 +86,10 @@ class SportConfig {
   final double drawPoints;
   final double lossPoints;
   final int bestOfSets;
+  final int targetSetPoints;
+  final int? defaultWalkoverScore;
+  final bool volleyballPointRule;
+  final bool supportSuperTiebreak;
   final List<TiebreakerType> tiebreakers;
   final bool isCustom;
 
@@ -101,11 +105,73 @@ class SportConfig {
     required this.drawPoints,
     required this.lossPoints,
     this.bestOfSets = 3,
+    this.targetSetPoints = 0,
+    this.defaultWalkoverScore,
+    this.volleyballPointRule = false,
+    this.supportSuperTiebreak = false,
     required this.tiebreakers,
     this.isCustom = false,
   });
 
   Color get accentColor => Color(accentColorValue);
+
+  /// Default points per set or match awarded on a walkover when not overridden.
+  int effectiveWalkoverScore(int fallbackNumericScore) {
+    if (scoreInputMode == ScoreInputMode.chessOutcome) return 1;
+    if (defaultWalkoverScore != null && defaultWalkoverScore! > 0) {
+      return defaultWalkoverScore!;
+    }
+    if (scoreInputMode == ScoreInputMode.sets) {
+      if (targetSetPoints > 0) return targetSetPoints;
+      if (id == 'volleyball') return 25;
+      if (id == 'pingpong') return 11;
+      return 6;
+    }
+    return fallbackNumericScore;
+  }
+
+  /// Target points to win a standard set in sets-based sports.
+  int get effectiveSetTarget {
+    if (targetSetPoints > 0) return targetSetPoints;
+    if (id == 'volleyball') return 25;
+    if (id == 'pingpong') return 11;
+    if (id == 'tennis') return 6;
+    return 0;
+  }
+
+  /// Human-friendly label for match scorers / MVPs.
+  String get scorerRoleLabel {
+    switch (id) {
+      case 'football':
+        return 'Goleadores';
+      case 'esports':
+        return 'MVPs / Jugadores';
+      case 'chess':
+        return 'Jugadores';
+      default:
+        return 'Anotadores';
+    }
+  }
+
+  /// Quick increment buttons suited for high-scoring numeric sports.
+  List<int> get quickScoreIncrements {
+    if (scoreInputMode != ScoreInputMode.numeric) return const [];
+    if (id == 'basketball') return const [2, 3, 10];
+    if (id == 'baseball') return const [1, 3, 5];
+    if (id == 'custom') return const [5, 10];
+    return const [];
+  }
+
+  /// Quick point presets per set for set-based sports.
+  List<int> get quickSetPresets {
+    if (scoreInputMode != ScoreInputMode.sets) return const [];
+    if (id == 'volleyball') return const [15, 21, 25];
+    if (id == 'pingpong') return const [9, 11];
+    if (id == 'tennis') {
+      return supportSuperTiebreak ? const [4, 6, 7, 10] : const [4, 6, 7];
+    }
+    return targetSetPoints > 0 ? [targetSetPoints] : const [6, 11, 25];
+  }
 
   IconData get icon {
     switch (iconKey) {
@@ -123,6 +189,8 @@ class SportConfig {
         return Icons.sports_esports;
       case 'pingpong':
         return Icons.sports_cricket;
+      case 'baseball':
+        return Icons.sports_baseball;
       default:
         return Icons.emoji_events;
     }
@@ -140,6 +208,10 @@ class SportConfig {
     double? drawPoints,
     double? lossPoints,
     int? bestOfSets,
+    int? targetSetPoints,
+    Object? defaultWalkoverScore = _sportSentinel,
+    bool? volleyballPointRule,
+    bool? supportSuperTiebreak,
     List<TiebreakerType>? tiebreakers,
     bool? isCustom,
   }) {
@@ -155,6 +227,12 @@ class SportConfig {
       drawPoints: drawPoints ?? this.drawPoints,
       lossPoints: lossPoints ?? this.lossPoints,
       bestOfSets: bestOfSets ?? this.bestOfSets,
+      targetSetPoints: targetSetPoints ?? this.targetSetPoints,
+      defaultWalkoverScore: defaultWalkoverScore == _sportSentinel
+          ? this.defaultWalkoverScore
+          : defaultWalkoverScore as int?,
+      volleyballPointRule: volleyballPointRule ?? this.volleyballPointRule,
+      supportSuperTiebreak: supportSuperTiebreak ?? this.supportSuperTiebreak,
       tiebreakers: tiebreakers ?? List<TiebreakerType>.from(this.tiebreakers),
       isCustom: isCustom ?? this.isCustom,
     );
@@ -172,13 +250,18 @@ class SportConfig {
         'drawPoints': drawPoints,
         'lossPoints': lossPoints,
         'bestOfSets': bestOfSets,
+        'targetSetPoints': targetSetPoints,
+        'defaultWalkoverScore': defaultWalkoverScore,
+        'volleyballPointRule': volleyballPointRule,
+        'supportSuperTiebreak': supportSuperTiebreak,
         'tiebreakers': tiebreakers.map((t) => t.name).toList(),
         'isCustom': isCustom,
       };
 
   factory SportConfig.fromJson(Map<String, dynamic> json) {
+    final id = json['id'] as String? ?? 'custom';
     return SportConfig(
-      id: json['id'] as String? ?? 'custom',
+      id: id,
       name: json['name'] as String? ?? 'Deporte',
       scoreUnitLabel: json['scoreUnitLabel'] as String? ?? 'Puntos',
       iconKey: json['iconKey'] as String? ?? 'trophy',
@@ -192,6 +275,15 @@ class SportConfig {
       drawPoints: (json['drawPoints'] as num?)?.toDouble() ?? 1.0,
       lossPoints: (json['lossPoints'] as num?)?.toDouble() ?? 0.0,
       bestOfSets: json['bestOfSets'] as int? ?? 3,
+      targetSetPoints: json['targetSetPoints'] as int? ??
+          (id == 'volleyball'
+              ? 25
+              : (id == 'pingpong' ? 11 : (id == 'tennis' ? 6 : 0))),
+      defaultWalkoverScore: json['defaultWalkoverScore'] as int?,
+      volleyballPointRule:
+          json['volleyballPointRule'] as bool? ?? (id == 'volleyball'),
+      supportSuperTiebreak:
+          json['supportSuperTiebreak'] as bool? ?? (id == 'tennis'),
       tiebreakers: (json['tiebreakers'] as List<dynamic>?)
               ?.map(
                 (e) => TiebreakerType.values.firstWhere(
@@ -209,6 +301,8 @@ class SportConfig {
     );
   }
 }
+
+const Object _sportSentinel = Object();
 
 /// Built-in sport presets so users can start in seconds or customize everything.
 class SportPresets {
@@ -243,6 +337,7 @@ class SportPresets {
       winPoints: 2,
       drawPoints: 0,
       lossPoints: 1,
+      defaultWalkoverScore: 20,
       tiebreakers: [
         TiebreakerType.points,
         TiebreakerType.headToHead,
@@ -262,6 +357,9 @@ class SportPresets {
       drawPoints: 0,
       lossPoints: 0,
       bestOfSets: 3,
+      targetSetPoints: 6,
+      defaultWalkoverScore: 6,
+      supportSuperTiebreak: true,
       tiebreakers: [
         TiebreakerType.points,
         TiebreakerType.setsDiff,
@@ -281,6 +379,9 @@ class SportPresets {
       drawPoints: 0,
       lossPoints: 0,
       bestOfSets: 5,
+      targetSetPoints: 25,
+      defaultWalkoverScore: 25,
+      volleyballPointRule: true,
       tiebreakers: [
         TiebreakerType.points,
         TiebreakerType.wins,
@@ -299,6 +400,7 @@ class SportPresets {
       winPoints: 1.0,
       drawPoints: 0.5,
       lossPoints: 0.0,
+      defaultWalkoverScore: 1,
       tiebreakers: [
         TiebreakerType.points,
         TiebreakerType.buchholz,
@@ -319,6 +421,8 @@ class SportPresets {
       drawPoints: 0,
       lossPoints: 0,
       bestOfSets: 5,
+      targetSetPoints: 11,
+      defaultWalkoverScore: 11,
       tiebreakers: [
         TiebreakerType.points,
         TiebreakerType.setsDiff,
@@ -337,11 +441,31 @@ class SportPresets {
       winPoints: 3,
       drawPoints: 1,
       lossPoints: 0,
+      defaultWalkoverScore: 2,
       tiebreakers: [
         TiebreakerType.points,
         TiebreakerType.scoreDiff,
         TiebreakerType.headToHead,
         TiebreakerType.wins,
+      ],
+    ),
+    SportConfig(
+      id: 'baseball',
+      name: 'Béisbol / Softbol',
+      scoreUnitLabel: 'Carreras',
+      iconKey: 'baseball',
+      accentColorValue: 0xFFEF4444,
+      scoreInputMode: ScoreInputMode.numeric,
+      allowDraws: false,
+      winPoints: 2,
+      drawPoints: 0,
+      lossPoints: 0,
+      defaultWalkoverScore: 7,
+      tiebreakers: [
+        TiebreakerType.points,
+        TiebreakerType.scoreDiff,
+        TiebreakerType.scoreFor,
+        TiebreakerType.headToHead,
       ],
     ),
     SportConfig(

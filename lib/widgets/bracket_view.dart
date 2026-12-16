@@ -1,33 +1,84 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import '../models/sport_config.dart';
 import '../models/tournament_models.dart';
 
-class BracketView extends StatelessWidget {
+class BracketView extends StatefulWidget {
   final Tournament tournament;
   final ValueChanged<MatchRecord> onMatchTap;
+  final GlobalKey? captureKey;
 
   const BracketView({
     super.key,
     required this.tournament,
     required this.onMatchTap,
+    this.captureKey,
   });
 
   @override
+  State<BracketView> createState() => _BracketViewState();
+}
+
+class _BracketViewState extends State<BracketView> {
+  final TransformationController _transformController = TransformationController();
+
+  @override
+  void dispose() {
+    _transformController.dispose();
+    super.dispose();
+  }
+
+  Map<String, String> _buildFeederLabels() {
+    final labels = <String, String>{};
+    for (final m in widget.tournament.matches) {
+      final shortRound = _shortMatchCode(m);
+      if (m.nextWinMatchId != null) {
+        labels['${m.nextWinMatchId}:${m.nextWinAsHome ? 'H' : 'A'}'] =
+            'Gan. $shortRound';
+      }
+      if (m.nextLoseMatchId != null) {
+        labels['${m.nextLoseMatchId}:${m.nextLoseAsHome ? 'H' : 'A'}'] =
+            'Perd. $shortRound';
+      }
+    }
+    return labels;
+  }
+
+  String _shortMatchCode(MatchRecord m) {
+    final num = m.orderInRound + 1;
+    switch (m.stage) {
+      case MatchStage.winners:
+        final lbl = m.roundLabel ?? 'R${m.round}';
+        if (lbl.contains('Semifinal')) return 'SF$num';
+        if (lbl.contains('Cuartos')) return 'CF$num';
+        if (lbl.contains('Octavos')) return 'OF$num';
+        if (lbl.contains('Final')) return 'Fin';
+        return 'G${m.round}-$num';
+      case MatchStage.losers:
+        return 'P${m.round}-$num';
+      case MatchStage.grandFinal:
+        return 'GF1';
+      default:
+        return 'R${m.round}-$num';
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final winnersMatches = tournament.matches
+    final winnersMatches = widget.tournament.matches
         .where((m) => m.stage == MatchStage.winners)
         .toList();
-    final losersMatches = tournament.matches
+    final losersMatches = widget.tournament.matches
         .where((m) => m.stage == MatchStage.losers)
         .toList();
-    final grandFinals = tournament.matches
+    final grandFinals = widget.tournament.matches
         .where(
           (m) =>
               m.stage == MatchStage.grandFinal ||
               m.stage == MatchStage.grandFinalReset,
         )
         .toList();
-    final thirdPlace = tournament.matches
+    final thirdPlace = widget.tournament.matches
         .where((m) => m.stage == MatchStage.thirdPlace)
         .toList();
 
@@ -40,80 +91,112 @@ class BracketView extends StatelessWidget {
       );
     }
 
-    return InteractiveViewer(
-      constrained: false,
-      boundaryMargin: const EdgeInsets.all(60),
-      minScale: 0.55,
-      maxScale: 1.8,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (winnersMatches.isNotEmpty) ...[
-              _SectionHeading(
-                title: tournament.format == TournamentFormat.doubleElimination
-                    ? 'Cuadro de Ganadores'
-                    : 'Llave Eliminatoria',
-                color: tournament.sport.accentColor,
-              ),
-              const SizedBox(height: 12),
-              _BracketColumns(
-                tournament: tournament,
-                matches: winnersMatches,
-                onMatchTap: onMatchTap,
-              ),
-            ],
-            if (thirdPlace.isNotEmpty) ...[
-              const SizedBox(height: 20),
-              _SectionHeading(
-                title: 'Partido por el 3er Puesto',
-                color: Colors.amber,
-              ),
-              const SizedBox(height: 8),
-              _BracketMatchCard(
-                tournament: tournament,
-                match: thirdPlace.first,
-                onTap: () => onMatchTap(thirdPlace.first),
-              ),
-            ],
-            if (losersMatches.isNotEmpty) ...[
-              const SizedBox(height: 28),
-              const _SectionHeading(
-                title: 'Cuadro de Perdedores',
-                color: Colors.orangeAccent,
-              ),
-              const SizedBox(height: 12),
-              _BracketColumns(
-                tournament: tournament,
-                matches: losersMatches,
-                onMatchTap: onMatchTap,
-              ),
-            ],
-            if (grandFinals.isNotEmpty) ...[
-              const SizedBox(height: 28),
-              const _SectionHeading(
-                title: 'Gran Final',
-                color: Colors.amber,
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  for (final gf in grandFinals)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 20),
-                      child: _BracketMatchCard(
-                        tournament: tournament,
-                        match: gf,
-                        onTap: () => onMatchTap(gf),
-                      ),
-                    ),
-                ],
-              ),
-            ],
+    final feederLabels = _buildFeederLabels();
+
+    final content = Container(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (winnersMatches.isNotEmpty) ...[
+            _SectionHeading(
+              title: widget.tournament.format == TournamentFormat.doubleElimination
+                  ? 'Cuadro de Ganadores'
+                  : 'Llave Eliminatoria',
+              color: widget.tournament.sport.accentColor,
+            ),
+            const SizedBox(height: 12),
+            _BracketColumns(
+              tournament: widget.tournament,
+              matches: winnersMatches,
+              feederLabels: feederLabels,
+              onMatchTap: widget.onMatchTap,
+            ),
           ],
-        ),
+          if (thirdPlace.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            const _SectionHeading(
+              title: 'Partido por el 3er Puesto',
+              color: Colors.amber,
+            ),
+            const SizedBox(height: 8),
+            _BracketMatchCard(
+              tournament: widget.tournament,
+              match: thirdPlace.first,
+              feederLabels: feederLabels,
+              onTap: () => widget.onMatchTap(thirdPlace.first),
+            ),
+          ],
+          if (losersMatches.isNotEmpty) ...[
+            const SizedBox(height: 28),
+            const _SectionHeading(
+              title: 'Cuadro de Perdedores',
+              color: Colors.orangeAccent,
+            ),
+            const SizedBox(height: 12),
+            _BracketColumns(
+              tournament: widget.tournament,
+              matches: losersMatches,
+              feederLabels: feederLabels,
+              onMatchTap: widget.onMatchTap,
+            ),
+          ],
+          if (grandFinals.isNotEmpty) ...[
+            const SizedBox(height: 28),
+            const _SectionHeading(
+              title: 'Gran Final',
+              color: Colors.amber,
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final gf in grandFinals)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 20),
+                    child: _BracketMatchCard(
+                      tournament: widget.tournament,
+                      match: gf,
+                      feederLabels: feederLabels,
+                      onTap: () => widget.onMatchTap(gf),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ],
       ),
+    );
+
+    return Stack(
+      children: [
+        InteractiveViewer(
+          transformationController: _transformController,
+          constrained: false,
+          boundaryMargin: const EdgeInsets.all(60),
+          minScale: 0.45,
+          maxScale: 2.0,
+          child: widget.captureKey != null
+              ? RepaintBoundary(key: widget.captureKey, child: content)
+              : content,
+        ),
+        Positioned(
+          right: 12,
+          bottom: 12,
+          child: FloatingActionButton.small(
+            heroTag: 'bracket_reset_zoom',
+            tooltip: 'Centrar vista',
+            onPressed: () {
+              setState(() {
+                _transformController.value = Matrix4.identity();
+              });
+            },
+            child: const Icon(Icons.center_focus_strong),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -149,14 +232,28 @@ class _SectionHeading extends StatelessWidget {
   }
 }
 
+class _BracketEdge {
+  final Offset from;
+  final Offset to;
+  const _BracketEdge(this.from, this.to);
+}
+
 class _BracketColumns extends StatelessWidget {
+  static const double _cardWidth = 216;
+  static const double _cardHeight = 82;
+  static const double _colGap = 36;
+  static const double _rowGap = 16;
+  static const double _headerHeight = 28;
+
   final Tournament tournament;
   final List<MatchRecord> matches;
+  final Map<String, String> feederLabels;
   final ValueChanged<MatchRecord> onMatchTap;
 
   const _BracketColumns({
     required this.tournament,
     required this.matches,
+    required this.feederLabels,
     required this.onMatchTap,
   });
 
@@ -167,66 +264,163 @@ class _BracketColumns extends StatelessWidget {
       rounds.putIfAbsent(m.round, () => []).add(m);
     }
     final sortedRounds = rounds.keys.toList()..sort();
+    for (final r in sortedRounds) {
+      rounds[r]!.sort((a, b) => a.orderInRound.compareTo(b.orderInRound));
+    }
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        for (var rIdx = 0; rIdx < sortedRounds.length; rIdx++) ...[
-          Builder(
-            builder: (context) {
-              final roundMatches = rounds[sortedRounds[rIdx]]!
-                ..sort((a, b) => a.orderInRound.compareTo(b.orderInRound));
-              final label = roundMatches.first.roundLabel ??
-                  'Ronda ${sortedRounds[rIdx]}';
-              // Increase vertical spacing exponentially per round for visual tree alignment
-              final spacingMultiplier = (1 << rIdx).toDouble().clamp(1, 8);
-              final gap = 14.0 * spacingMultiplier;
+    // Compute exact (x, y) top-left position for every match card in this tree
+    final positions = <String, Offset>{};
+    final yPositionsByRound = <int, List<double>>{};
+    var maxBottom = 0.0;
 
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Text(
-                      label,
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            color: Theme.of(context).colorScheme.primary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                    ),
-                  ),
-                  for (final m in roundMatches)
-                    Padding(
-                      padding: EdgeInsets.symmetric(vertical: gap / 2),
-                      child: _BracketMatchCard(
-                        tournament: tournament,
-                        match: m,
-                        onTap: () => onMatchTap(m),
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
-          if (rIdx < sortedRounds.length - 1)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 10),
-              child: Icon(Icons.arrow_forward, size: 18, color: Colors.grey),
+    for (var rIdx = 0; rIdx < sortedRounds.length; rIdx++) {
+      final roundKey = sortedRounds[rIdx];
+      final roundMatches = rounds[roundKey]!;
+      final x = rIdx * (_cardWidth + _colGap);
+      final currentYs = <double>[];
+
+      if (rIdx == 0) {
+        for (var i = 0; i < roundMatches.length; i++) {
+          final y = _headerHeight + i * (_cardHeight + _rowGap);
+          currentYs.add(y);
+          positions[roundMatches[i].id] = Offset(x, y);
+          maxBottom = max(maxBottom, y + _cardHeight);
+        }
+      } else {
+        final prevYs = yPositionsByRound[rIdx - 1]!;
+        final sameCount = roundMatches.length == prevYs.length;
+        for (var i = 0; i < roundMatches.length; i++) {
+          double y;
+          if (sameCount && i < prevYs.length) {
+            // Double elimination Losers odd->even round preserves vertical alignment
+            y = prevYs[i];
+          } else {
+            final idx1 = i * 2;
+            final idx2 = i * 2 + 1;
+            if (idx2 < prevYs.length) {
+              y = (prevYs[idx1] + prevYs[idx2]) / 2;
+            } else if (idx1 < prevYs.length) {
+              y = prevYs[idx1];
+            } else {
+              y = _headerHeight + i * (_cardHeight + _rowGap);
+            }
+          }
+          currentYs.add(y);
+          positions[roundMatches[i].id] = Offset(x, y);
+          maxBottom = max(maxBottom, y + _cardHeight);
+        }
+      }
+      yPositionsByRound[rIdx] = currentYs;
+    }
+
+    // Collect orthogonal connector edges between matches within this bracket view
+    final edges = <_BracketEdge>[];
+    for (final m in matches) {
+      final fromPos = positions[m.id];
+      final targetPos = m.nextWinMatchId != null ? positions[m.nextWinMatchId!] : null;
+      if (fromPos != null && targetPos != null) {
+        final start = Offset(fromPos.dx + _cardWidth, fromPos.dy + _cardHeight / 2);
+        final end = Offset(targetPos.dx, targetPos.dy + _cardHeight / 2);
+        edges.add(_BracketEdge(start, end));
+      }
+    }
+
+    final totalWidth = sortedRounds.length * _cardWidth +
+        max(0, sortedRounds.length - 1) * _colGap;
+    final totalHeight = max(120.0, maxBottom + 12);
+
+    return SizedBox(
+      width: totalWidth,
+      height: totalHeight,
+      child: Stack(
+        children: [
+          CustomPaint(
+            size: Size(totalWidth, totalHeight),
+            painter: _BracketConnectorPainter(
+              edges: edges,
+              color: Colors.grey.withValues(alpha: 0.45),
             ),
+          ),
+          for (var rIdx = 0; rIdx < sortedRounds.length; rIdx++) ...[
+            Positioned(
+              left: rIdx * (_cardWidth + _colGap),
+              top: 0,
+              width: _cardWidth,
+              child: Text(
+                rounds[sortedRounds[rIdx]]!.first.roundLabel ??
+                    'Ronda ${sortedRounds[rIdx]}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
+            ),
+            for (final m in rounds[sortedRounds[rIdx]]!)
+              Positioned(
+                left: positions[m.id]!.dx,
+                top: positions[m.id]!.dy,
+                child: _BracketMatchCard(
+                  tournament: tournament,
+                  match: m,
+                  feederLabels: feederLabels,
+                  width: _cardWidth,
+                  onTap: () => onMatchTap(m),
+                ),
+              ),
+          ],
         ],
-      ],
+      ),
     );
+  }
+}
+
+class _BracketConnectorPainter extends CustomPainter {
+  final List<_BracketEdge> edges;
+  final Color color;
+
+  const _BracketConnectorPainter({
+    required this.edges,
+    required this.color,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.6
+      ..style = PaintingStyle.stroke;
+
+    for (final e in edges) {
+      final midX = (e.from.dx + e.to.dx) / 2;
+      final path = Path()
+        ..moveTo(e.from.dx, e.from.dy)
+        ..lineTo(midX, e.from.dy)
+        ..lineTo(midX, e.to.dy)
+        ..lineTo(e.to.dx, e.to.dy);
+      canvas.drawPath(path, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _BracketConnectorPainter oldDelegate) {
+    return oldDelegate.edges != edges || oldDelegate.color != color;
   }
 }
 
 class _BracketMatchCard extends StatelessWidget {
   final Tournament tournament;
   final MatchRecord match;
+  final Map<String, String> feederLabels;
+  final double width;
   final VoidCallback onTap;
 
   const _BracketMatchCard({
     required this.tournament,
     required this.match,
+    required this.feederLabels,
+    this.width = 216,
     required this.onTap,
   });
 
@@ -234,10 +428,14 @@ class _BracketMatchCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final homeName = match.homeId != null
         ? (tournament.participantById(match.homeId)?.name ?? 'TBD')
-        : (match.isBye ? 'BYE' : 'Por definir');
+        : (match.isBye
+            ? 'BYE'
+            : (feederLabels['${match.id}:H'] ?? 'Por definir'));
     final awayName = match.awayId != null
         ? (tournament.participantById(match.awayId)?.name ?? 'TBD')
-        : (match.isBye ? 'BYE' : 'Por definir');
+        : (match.isBye
+            ? 'BYE'
+            : (feederLabels['${match.id}:A'] ?? 'Por definir'));
 
     final canEdit = match.isPlayable;
     final accent = tournament.sport.accentColor;
@@ -246,7 +444,7 @@ class _BracketMatchCard extends StatelessWidget {
       onTap: canEdit ? onTap : null,
       borderRadius: BorderRadius.circular(12),
       child: Container(
-        width: 215,
+        width: width,
         decoration: BoxDecoration(
           color: Theme.of(context).cardTheme.color,
           borderRadius: BorderRadius.circular(12),
@@ -267,6 +465,7 @@ class _BracketMatchCard extends StatelessWidget {
               score: _formatSlotScore(match, true),
               isWinner: match.isCompleted && match.winnerId == match.homeId,
               isBye: match.homeId == null && match.isBye,
+              isPlaceholder: match.homeId == null && !match.isBye,
               accent: accent,
             ),
             Divider(
@@ -278,8 +477,31 @@ class _BracketMatchCard extends StatelessWidget {
               score: _formatSlotScore(match, false),
               isWinner: match.isCompleted && match.winnerId == match.awayId,
               isBye: match.awayId == null && match.isBye,
+              isPlaceholder: match.awayId == null && !match.isBye,
               accent: accent,
             ),
+            if (match.isWalkover || match.hasFirstLegOnly)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Colors.amber.withValues(alpha: 0.14),
+                  borderRadius: const BorderRadius.vertical(
+                    bottom: Radius.circular(11),
+                  ),
+                ),
+                child: Text(
+                  match.isWalkover
+                      ? 'W.O.'
+                      : 'Ida: ${match.sets.first.home}-${match.sets.first.away} · Falta Vuelta',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.amber,
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -288,6 +510,10 @@ class _BracketMatchCard extends StatelessWidget {
 
   String _formatSlotScore(MatchRecord m, bool isHome) {
     if (m.isBye) return 'BYE';
+    if (m.hasFirstLegOnly) {
+      final v = isHome ? m.sets.first.home : m.sets.first.away;
+      return '$v*';
+    }
     if (!m.isCompleted) return '-';
     if (tournament.sport.scoreInputMode == ScoreInputMode.chessOutcome) {
       if (m.isDraw) return '½';
@@ -306,6 +532,7 @@ class _SlotRow extends StatelessWidget {
   final String score;
   final bool isWinner;
   final bool isBye;
+  final bool isPlaceholder;
   final Color accent;
 
   const _SlotRow({
@@ -313,13 +540,14 @@ class _SlotRow extends StatelessWidget {
     required this.score,
     required this.isWinner,
     required this.isBye,
+    this.isPlaceholder = false,
     required this.accent,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
         color: isWinner ? accent.withValues(alpha: 0.14) : null,
       ),
@@ -331,10 +559,11 @@ class _SlotRow extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: 12.5,
                 fontWeight: isWinner ? FontWeight.w800 : FontWeight.w500,
-                color: isBye ? Colors.grey : null,
-                fontStyle: isBye ? FontStyle.italic : FontStyle.normal,
+                color: (isBye || isPlaceholder) ? Colors.grey : null,
+                fontStyle:
+                    (isBye || isPlaceholder) ? FontStyle.italic : FontStyle.normal,
               ),
             ),
           ),

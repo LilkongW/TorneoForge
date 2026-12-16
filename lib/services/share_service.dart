@@ -12,6 +12,35 @@ import '../models/sport_config.dart';
 import '../models/tournament_models.dart';
 
 class ShareService {
+  static String buildJoinDeepLink(String shareCode) {
+    final clean = shareCode.trim().toUpperCase();
+    return 'torneoforge://join?code=${Uri.encodeQueryComponent(clean)}';
+  }
+
+  /// Shares a quick live invitation (code + deep link) without exposing any organizer PIN.
+  static Future<void> shareLiveInvite(Tournament tournament) async {
+    final code = tournament.shareCode.trim().toUpperCase();
+    final link = buildJoinDeepLink(code);
+    final buffer = StringBuffer()
+      ..writeln('🏆 *${tournament.name}*')
+      ..writeln('${tournament.sport.name} · ${tournament.format.label}')
+      ..writeln('')
+      ..writeln(
+        tournament.cloudSync.onlineSyncEnabled
+            ? '📡 Sigue los resultados en vivo en TorneoForge:'
+            : '🔑 Código del torneo en TorneoForge:',
+      )
+      ..writeln('Código: *$code*')
+      ..writeln('Abrir directo en la app: $link');
+
+    await SharePlus.instance.share(
+      ShareParams(
+        text: buffer.toString().trim(),
+        subject: 'Invitación: ${tournament.name} ($code)',
+      ),
+    );
+  }
+
   /// Exports the tournament as a portable `.torneo` file and opens the OS Share Sheet
   /// (WhatsApp, Telegram, Nearby Share, Drive, etc.).
   static Future<void> shareTorneoFile(Tournament tournament) async {
@@ -264,24 +293,59 @@ class LanShareServer {
   static String _renderLiveHtml(Tournament t) {
     final esc = const HtmlEscape();
     final champ = TournamentEngine.detectChampion(t);
-    final standings = TournamentEngine.calculateStandings(
-      participants: t.participants,
-      matches: t.matches,
-      sport: t.sport,
-    );
+    final showDraws = t.sport.allowDraws;
+    final showSets = t.sport.scoreInputMode == ScoreInputMode.sets;
+    final showBhz = t.sport.tiebreakers.contains(TiebreakerType.buchholz);
+    final showSb = t.sport.tiebreakers.contains(TiebreakerType.sonnebornBerger);
 
-    final rowsBuffer = StringBuffer();
-    for (var i = 0; i < standings.length; i++) {
-      final s = standings[i];
-      final pts = s.points == s.points.roundToDouble()
-          ? s.points.toInt().toString()
-          : s.points.toStringAsFixed(1);
-      final diff = s.scoreDiff == s.scoreDiff.roundToDouble()
-          ? s.scoreDiff.toInt().toString()
-          : s.scoreDiff.toStringAsFixed(1);
-      rowsBuffer.writeln(
-        '<tr><td>${i + 1}</td><td>${esc.convert(s.participant.name)}</td><td>${s.played}</td><td>${s.wins}</td><td>${s.draws}</td><td>${s.losses}</td><td>$diff</td><td><b>$pts</b></td></tr>',
+    String fmtVal(double v) =>
+        v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1);
+
+    String renderStandingsTable(String title, List<StandingEntry> standings) {
+      final rowsBuffer = StringBuffer();
+      for (var i = 0; i < standings.length; i++) {
+        final s = standings[i];
+        rowsBuffer.writeln(
+          '<tr><td>${i + 1}</td><td>${esc.convert(s.participant.name)}</td><td>${s.played}</td><td>${s.wins}</td>'
+          '${showDraws ? '<td>${s.draws}</td>' : ''}'
+          '<td>${s.losses}</td>'
+          '${showSets ? '<td>${s.setsDiff}</td>' : ''}'
+          '${showBhz ? '<td>${fmtVal(s.buchholz)}</td>' : ''}'
+          '${showSb ? '<td>${fmtVal(s.sonnebornBerger)}</td>' : ''}'
+          '${!showBhz ? '<td>${fmtVal(s.scoreDiff)}</td>' : ''}'
+          '<td><b>${fmtVal(s.points)}</b></td></tr>',
+        );
+      }
+      return '''
+    <div class="card">
+      <h2>${esc.convert(title)}</h2>
+      <table>
+        <thead><tr><th>#</th><th>Participante</th><th>PJ</th><th>G</th>${showDraws ? '<th>E</th>' : ''}<th>P</th>${showSets ? '<th>DS</th>' : ''}${showBhz ? '<th>BHZ</th>' : ''}${showSb ? '<th>SB</th>' : ''}${!showBhz ? '<th>DIF</th>' : ''}<th>PTS</th></tr></thead>
+        <tbody>$rowsBuffer</tbody>
+      </table>
+    </div>''';
+    }
+
+    final tablesBuffer = StringBuffer();
+    if (t.format == TournamentFormat.groupsAndPlayoffs) {
+      final groupIds = t.participants.map((p) => p.groupId ?? 'A').toSet().toList()
+        ..sort();
+      for (final gid in groupIds) {
+        final groupStandings = TournamentEngine.calculateStandings(
+          participants: t.participants.where((p) => (p.groupId ?? 'A') == gid).toList(),
+          matches: t.matches.where((m) => m.stage == MatchStage.group && m.groupId == gid).toList(),
+          sport: t.sport,
+        );
+        tablesBuffer.writeln(renderStandingsTable('📊 Grupo $gid', groupStandings));
+      }
+    } else if (t.format != TournamentFormat.singleElimination &&
+        t.format != TournamentFormat.doubleElimination) {
+      final standings = TournamentEngine.calculateStandings(
+        participants: t.participants,
+        matches: t.matches,
+        sport: t.sport,
       );
+      tablesBuffer.writeln(renderStandingsTable('📊 Posiciones', standings));
     }
 
     final matchesBuffer = StringBuffer();
@@ -289,7 +353,9 @@ class LanShareServer {
       final home = t.participantById(m.homeId)?.name ?? 'Por definir';
       final away = t.participantById(m.awayId)?.name ?? 'Por definir';
       String scoreStr = 'vs';
-      if (m.isCompleted) {
+      if (m.hasFirstLegOnly) {
+        scoreStr = 'Ida ${m.sets.first.home}-${m.sets.first.away}';
+      } else if (m.isCompleted) {
         if (t.sport.scoreInputMode == ScoreInputMode.sets && m.sets.isNotEmpty) {
           scoreStr = m.sets.map((s) => '${s.home}-${s.away}').join(', ');
         } else if (t.sport.scoreInputMode == ScoreInputMode.chessOutcome) {
@@ -302,6 +368,7 @@ class LanShareServer {
           scoreStr =
               '${h == h.roundToDouble() ? h.toInt() : h} - ${a == a.roundToDouble() ? a.toInt() : a}';
         }
+        if (m.isWalkover) scoreStr = '$scoreStr (W.O.)';
       }
       matchesBuffer.writeln(
         '<div class="match"><span class="round">${esc.convert(m.roundLabel ?? 'Ronda ${m.round}')}</span><div class="teams"><span>${esc.convert(home)}</span><strong>$scoreStr</strong><span>${esc.convert(away)}</span></div></div>',
@@ -319,7 +386,7 @@ class LanShareServer {
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 16px; }
     .container { max-width: 720px; margin: 0 auto; }
-    .card { background: #1e293b; border-radius: 16px; padding: 16px; margin-bottom: 16px; border: 1px solid #334155; }
+    .card { background: #1e293b; border-radius: 16px; padding: 16px; margin-bottom: 16px; border: 1px solid #334155; overflow-x: auto; }
     h1 { margin: 0 0 6px; font-size: 1.5rem; }
     .meta { color: #94a3b8; font-size: 0.9rem; margin-bottom: 12px; }
     .btn { display: inline-block; background: #10b981; color: #052e16; font-weight: 700; text-decoration: none; padding: 12px 18px; border-radius: 12px; }
@@ -341,13 +408,7 @@ class LanShareServer {
       ${champ != null ? '<div class="champ">🥇 Campeón: ${esc.convert(champ.name)}</div>' : ''}
       <a class="btn" href="/download.torneo">⬇ Descargar archivo .torneo</a>
     </div>
-    <div class="card">
-      <h2>📊 Posiciones</h2>
-      <table>
-        <thead><tr><th>#</th><th>Participante</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>DIF</th><th>PTS</th></tr></thead>
-        <tbody>$rowsBuffer</tbody>
-      </table>
-    </div>
+    $tablesBuffer
     <div class="card">
       <h2>📅 Partidos</h2>
       $matchesBuffer

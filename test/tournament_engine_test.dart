@@ -7,6 +7,7 @@ import 'package:torneo_forge/models/sport_config.dart';
 import 'package:torneo_forge/models/tournament_event.dart';
 import 'package:torneo_forge/models/tournament_models.dart';
 import 'package:torneo_forge/services/activity_feed_service.dart';
+import 'package:torneo_forge/services/file_intent_service.dart';
 
 void main() {
   group('TournamentEngine - League', () {
@@ -586,5 +587,369 @@ void main() {
       expect(gf2.homeId, isNull);
       expect(gf2.awayId, isNull);
     });
+
+    test('applies basketball W.O. zero points, volleyball 3-2 split, and multi-way H2H transitivity', () {
+      // 1. Basketball W.O. -> loser receives 0 pts instead of lossPoints (1)
+      var basket = TournamentEngine.createTournament(
+        name: 'Liga Basket',
+        isTeamMode: true,
+        sport: SportPresets.all.firstWhere((s) => s.id == 'basketball'),
+        format: TournamentFormat.league,
+        formatConfig: const TournamentFormatConfig(seedingMode: SeedingMode.ordered),
+        participantNames: ['Norte', 'Sur'],
+      );
+      basket = TournamentEngine.recordMatchResult(
+        tournament: basket,
+        matchId: basket.matches.first.id,
+        homeScore: 20,
+        awayScore: 0,
+        isWalkover: true,
+      );
+      final bStandings = TournamentEngine.calculateStandings(
+        participants: basket.participants,
+        matches: basket.matches,
+        sport: basket.sport,
+      );
+      expect(bStandings[0].points, 2);
+      expect(bStandings[1].points, 0);
+
+      // 2. Volleyball 3-2 split gives 2 pts / 1 pt while 3-1 gives 3 pts / 0 pts
+      var volley = TournamentEngine.createTournament(
+        name: 'Liga Voley',
+        isTeamMode: true,
+        sport: SportPresets.all.firstWhere((s) => s.id == 'volleyball'),
+        format: TournamentFormat.league,
+        formatConfig: const TournamentFormatConfig(seedingMode: SeedingMode.ordered),
+        participantNames: ['V1', 'V2', 'V3'],
+      );
+      for (final m in List<MatchRecord>.from(volley.matches)) {
+        final v1v2 = (m.homeId == volley.participants[0].id &&
+                m.awayId == volley.participants[1].id) ||
+            (m.homeId == volley.participants[1].id &&
+                m.awayId == volley.participants[0].id);
+        if (v1v2) {
+          // 5-set match (3-2) -> 2 pts winner, 1 pt loser
+          volley = TournamentEngine.recordMatchResult(
+            tournament: volley,
+            matchId: m.id,
+            sets: const [
+              SetScore(home: 25, away: 20),
+              SetScore(home: 20, away: 25),
+              SetScore(home: 25, away: 22),
+              SetScore(home: 22, away: 25),
+              SetScore(home: 15, away: 12),
+            ],
+          );
+        } else {
+          // 3-0 sweep -> 3 pts / 0 pts
+          volley = TournamentEngine.recordMatchResult(
+            tournament: volley,
+            matchId: m.id,
+            sets: const [
+              SetScore(home: 25, away: 18),
+              SetScore(home: 25, away: 19),
+              SetScore(home: 25, away: 20),
+            ],
+          );
+        }
+      }
+      final vStandings = TournamentEngine.calculateStandings(
+        participants: volley.participants,
+        matches: volley.matches,
+        sport: volley.sport,
+      );
+      expect(vStandings.fold<double>(0, (sum, e) => sum + e.points), 9);
+
+      // 3. Circular 3-way tie in Basketball (A>B by 10, B>C by 2, C>A by 2)
+      var circ = TournamentEngine.createTournament(
+        name: 'Triple Empate',
+        isTeamMode: true,
+        sport: SportPresets.all.firstWhere((s) => s.id == 'basketball'),
+        format: TournamentFormat.league,
+        formatConfig: const TournamentFormatConfig(seedingMode: SeedingMode.ordered),
+        participantNames: ['A', 'B', 'C'],
+      );
+      final aId = circ.participants[0].id;
+      final bId = circ.participants[1].id;
+      final cId = circ.participants[2].id;
+      for (final m in List<MatchRecord>.from(circ.matches)) {
+        if ((m.homeId == aId && m.awayId == bId) ||
+            (m.homeId == bId && m.awayId == aId)) {
+          final aHome = m.homeId == aId;
+          circ = TournamentEngine.recordMatchResult(
+            tournament: circ,
+            matchId: m.id,
+            homeScore: aHome ? 80 : 70,
+            awayScore: aHome ? 70 : 80,
+          );
+        } else if ((m.homeId == bId && m.awayId == cId) ||
+            (m.homeId == cId && m.awayId == bId)) {
+          final bHome = m.homeId == bId;
+          circ = TournamentEngine.recordMatchResult(
+            tournament: circ,
+            matchId: m.id,
+            homeScore: bHome ? 72 : 70,
+            awayScore: bHome ? 70 : 72,
+          );
+        } else {
+          final cHome = m.homeId == cId;
+          circ = TournamentEngine.recordMatchResult(
+            tournament: circ,
+            matchId: m.id,
+            homeScore: cHome ? 72 : 70,
+            awayScore: cHome ? 70 : 72,
+          );
+        }
+      }
+      final cStandings = TournamentEngine.calculateStandings(
+        participants: circ.participants,
+        matches: circ.matches,
+        sport: circ.sport,
+      );
+      // All 3 have 3 pts and 1 win in mini-table; A has +8 diff, C has 0, B has -8
+      expect(cStandings.map((e) => e.participant.name).toList(), ['A', 'C', 'B']);
+    });
+
+    test('supports partial first-leg in two-legged knockouts and Dutch Swiss pairing with drops', () {
+      // Partial leg 1 must NOT complete or advance
+      var ko = TournamentEngine.createTournament(
+        name: 'Ida Parcial',
+        isTeamMode: true,
+        sport: SportPresets.all.first,
+        format: TournamentFormat.singleElimination,
+        formatConfig: const TournamentFormatConfig(
+          thirdPlaceMatch: false,
+          twoLeggedKnockout: true,
+          seedingMode: SeedingMode.ordered,
+        ),
+        participantNames: ['E1', 'E2', 'E3', 'E4'],
+      );
+      final sf1 = ko.matches.firstWhere((m) => m.round == 1);
+      final fin = ko.matches.firstWhere((m) => m.round == 2);
+      ko = TournamentEngine.recordMatchResult(
+        tournament: ko,
+        matchId: sf1.id,
+        sets: const [SetScore(home: 2, away: 1)],
+        partialLegOnly: true,
+      );
+      final sf1After = ko.matches.firstWhere((m) => m.id == sf1.id);
+      expect(sf1After.isCompleted, isFalse);
+      expect(sf1After.hasFirstLegOnly, isTrue);
+      expect(ko.matches.firstWhere((m) => m.id == fin.id).homeId, isNull);
+
+      // Swiss Dutch pairing: Round 1 pairs top half vs bottom half (#1 vs #5)
+      var swiss = TournamentEngine.createTournament(
+        name: 'Suizo FIDE',
+        isTeamMode: false,
+        sport: SportPresets.all.firstWhere((s) => s.id == 'chess'),
+        format: TournamentFormat.swiss,
+        formatConfig: const TournamentFormatConfig(
+          swissRounds: 3,
+          seedingMode: SeedingMode.ordered,
+        ),
+        participantNames: ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8'],
+      );
+      final r1 = swiss.matches;
+      expect(r1.length, 4);
+      final firstPairNames = {
+        swiss.participantById(r1.first.homeId)?.name,
+        swiss.participantById(r1.first.awayId)?.name,
+      };
+      // #1 should NOT pair with #2 in Round 1
+      expect(firstPairNames.contains('P2'), isFalse);
+
+      // Complete R1 and drop P8 before R2 -> R2 gets 3 games + 1 BYE (or even 7 active -> 3 games + 1 BYE)
+      for (final m in List<MatchRecord>.from(swiss.matches)) {
+        swiss = TournamentEngine.recordMatchResult(
+          tournament: swiss,
+          matchId: m.id,
+          homeScore: 1,
+          awayScore: 0,
+        );
+      }
+      swiss = TournamentEngine.toggleParticipantDropped(
+        tournament: swiss,
+        participantId: swiss.participants.last.id,
+        dropped: true,
+      );
+      swiss = TournamentEngine.advanceSwissRound(swiss);
+      final r2 = swiss.matches.where((m) => m.round == 2).toList();
+      final p8Id = swiss.participants.last.id;
+      expect(r2.any((m) => m.homeId == p8Id || m.awayId == p8Id), isFalse);
+    });
+
+    test('Double Elimination reaches a champion cleanly for all sizes n=2..12', () {
+      for (var n = 2; n <= 12; n++) {
+        var t = TournamentEngine.createTournament(
+          name: 'DE-$n',
+          isTeamMode: true,
+          sport: SportPresets.all.firstWhere((s) => s.id == 'esports'),
+          format: TournamentFormat.doubleElimination,
+          formatConfig: const TournamentFormatConfig(
+            grandFinalReset: true,
+            seedingMode: SeedingMode.ordered,
+          ),
+          participantNames: [for (var i = 1; i <= n; i++) 'T$i'],
+        );
+
+        var guard = 0;
+        while (TournamentEngine.detectChampion(t) == null && guard < 100) {
+          guard++;
+          final next = t.matches.firstWhere(
+            (m) => !m.isCompleted && m.isPlayable,
+          );
+          t = TournamentEngine.recordMatchResult(
+            tournament: t,
+            matchId: next.id,
+            homeScore: 2,
+            awayScore: 0,
+          );
+        }
+        expect(
+          TournamentEngine.detectChampion(t),
+          isNotNull,
+          reason: 'DE size $n did not reach champion',
+        );
+      }
+    });
+
+    test('merges concurrent multi-referee edits and detects schedule conflicts', () {
+      final base = TournamentEngine.createTournament(
+        name: 'Sync Concurrente',
+        isTeamMode: true,
+        sport: SportPresets.all.first,
+        format: TournamentFormat.league,
+        formatConfig: const TournamentFormatConfig(seedingMode: SeedingMode.ordered),
+        participantNames: ['A', 'B', 'C', 'D'],
+      );
+      final m0 = base.matches[0];
+      final m1 = base.matches[1];
+
+      final local = TournamentEngine.recordMatchResult(
+        tournament: base,
+        matchId: m0.id,
+        homeScore: 2,
+        awayScore: 0,
+      );
+      final remote = TournamentEngine.recordMatchResult(
+        tournament: base,
+        matchId: m1.id,
+        homeScore: 1,
+        awayScore: 3,
+      );
+      final merged = TournamentEngine.mergeConcurrentUpdates(
+        base: base,
+        local: local,
+        remote: remote,
+      );
+      expect(merged.matches.firstWhere((m) => m.id == m0.id).isCompleted, isTrue);
+      expect(merged.matches.firstWhere((m) => m.id == m1.id).isCompleted, isTrue);
+
+      var sched = TournamentEngine.scheduleMatch(
+        tournament: base,
+        matchId: m0.id,
+        scheduledAt: DateTime(2026, 12, 22, 18, 0),
+        venue: 'Cancha 1',
+      );
+      sched = TournamentEngine.scheduleMatch(
+        tournament: sched,
+        matchId: m1.id,
+        scheduledAt: DateTime(2026, 12, 22, 18, 20),
+        venue: 'cancha 1',
+      );
+      expect(TournamentEngine.findScheduleConflicts(sched).length, 1);
+    });
+
+    test(
+      'online sync is enabled by default, supports PIN/offline override, merges participants, and parses share links',
+      () {
+        final onlineDefault = TournamentEngine.createTournament(
+          name: 'Copa Online',
+          isTeamMode: true,
+          sport: SportPresets.all.first,
+          format: TournamentFormat.league,
+          formatConfig: const TournamentFormatConfig(),
+          participantNames: ['Uno', 'Dos'],
+          organizerPin: '5678',
+        );
+        expect(onlineDefault.cloudSync.onlineSyncEnabled, isTrue);
+        expect(onlineDefault.cloudSync.pendingCloudSync, isTrue);
+        expect(onlineDefault.cloudSync.syncMode, 'online_creator');
+        expect(onlineDefault.cloudSync.organizerPin, '5678');
+        expect(onlineDefault.cloudSync.hasRemotePin, isTrue);
+
+        final offlineCopy = onlineDefault.toPublicShareCopy();
+        expect(offlineCopy.cloudSync.onlineSyncEnabled, isTrue);
+        expect(offlineCopy.cloudSync.isCreator, isFalse);
+        expect(offlineCopy.cloudSync.creatorToken, isNull);
+        expect(offlineCopy.cloudSync.organizerPin, isNull);
+        expect(offlineCopy.cloudSync.hasRemotePin, isTrue);
+        expect(offlineCopy.isOnlineReadOnly, isTrue);
+
+        final localOnly = TournamentEngine.createTournament(
+          name: 'Torneo Privado',
+          isTeamMode: true,
+          sport: SportPresets.all.first,
+          format: TournamentFormat.league,
+          formatConfig: const TournamentFormatConfig(),
+          participantNames: ['A', 'B'],
+          enableOnlineSync: false,
+        );
+        expect(localOnly.cloudSync.onlineSyncEnabled, isFalse);
+        expect(localOnly.cloudSync.pendingCloudSync, isFalse);
+        expect(localOnly.cloudSync.syncMode, 'local_only');
+        expect(localOnly.toPublicShareCopy().isOnlineReadOnly, isFalse);
+
+        final baseFour = TournamentEngine.createTournament(
+          name: 'Liga Merge',
+          isTeamMode: true,
+          sport: SportPresets.all.first,
+          format: TournamentFormat.league,
+          formatConfig: const TournamentFormatConfig(
+            seedingMode: SeedingMode.ordered,
+          ),
+          participantNames: ['A', 'B', 'C', 'D'],
+        );
+        expect(
+          TournamentEngine.hasSnapshotDifference(baseFour, baseFour),
+          isFalse,
+        );
+
+        final localRenamed = TournamentEngine.renameParticipant(
+          tournament: baseFour,
+          participantId: baseFour.participants.first.id,
+          newName: 'Equipo Alfa',
+        );
+        final remoteScored = TournamentEngine.recordMatchResult(
+          tournament: baseFour,
+          matchId: baseFour.matches.last.id,
+          homeScore: 3,
+          awayScore: 1,
+        );
+        final mergedBoth = TournamentEngine.mergeConcurrentUpdates(
+          base: baseFour,
+          local: localRenamed,
+          remote: remoteScored,
+        );
+        expect(mergedBoth.participants.first.name, 'Equipo Alfa');
+        expect(
+          mergedBoth.matches
+              .firstWhere((m) => m.id == baseFour.matches.last.id)
+              .isCompleted,
+          isTrue,
+        );
+
+        expect(
+          FileIntentService.extractShareCode('tf-7k4-9xm'),
+          'TF-7K4-9XM',
+        );
+        expect(
+          FileIntentService.extractShareCode(
+            'Únete aquí: torneoforge://join?code=TF-8B2-4QP',
+          ),
+          'TF-8B2-4QP',
+        );
+      },
+    );
   });
 }

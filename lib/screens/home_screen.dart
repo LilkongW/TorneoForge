@@ -40,6 +40,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _loading = true;
   String _searchQuery = '';
   StreamSubscription<TorneoPackage>? _intentSub;
+  StreamSubscription<String>? _joinCodeSub;
   AdBannerItem? _startupAd;
   final GlobalKey<DiscreteAdSliderState> _adSliderKey = GlobalKey();
 
@@ -56,6 +57,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _intentSub?.cancel();
+    _joinCodeSub?.cancel();
     super.dispose();
   }
 
@@ -66,9 +68,17 @@ class _HomeScreenState extends State<HomeScreen> {
     _intentSub = FileIntentService.incomingPackages.listen((pkg) {
       _handleIncomingPackage(pkg);
     });
+    _joinCodeSub = FileIntentService.incomingJoinCodes.listen((code) {
+      _openOrJoinByCode(code);
+    });
     final initialPkg = await FileIntentService.getInitialPackage();
     if (initialPkg != null && mounted) {
       await _handleIncomingPackage(initialPkg);
+    } else {
+      final initialCode = await FileIntentService.getInitialJoinCode();
+      if (initialCode != null && mounted) {
+        await _openOrJoinByCode(initialCode);
+      }
     }
     if (widget.settingsController.settings.checkUpdatesOnLaunch && mounted) {
       _checkPlayStoreUpdateSilently();
@@ -85,40 +95,79 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _syncFollowedOnlineTournaments() async {
     if (!_cloudSync.isAvailable) return;
-    final followed = _tournaments
-        .where((t) => t.cloudSync.onlineSyncEnabled && !t.cloudSync.isCreator)
-        .toList();
-    if (followed.isEmpty) return;
-
     var anyChanged = false;
-    for (final previous in followed) {
+
+    // Retry pending local creator pushes that failed while offline
+    final pendingPushes = _tournaments
+        .where(
+          (t) =>
+              t.cloudSync.onlineSyncEnabled &&
+              t.cloudSync.isCreator &&
+              t.cloudSync.pendingCloudSync,
+        )
+        .toList();
+    for (final pending in pendingPushes) {
       try {
-        final remote = await _cloudSync.fetchByShareCode(previous.shareCode);
-        if (remote == null) continue;
-        if (!remote.updatedAt.isAfter(previous.updatedAt) &&
-            remote.completedPlayableMatches ==
-                previous.completedPlayableMatches) {
-          continue;
-        }
-        final saved = await widget.repository.importTournament(
-          remote,
-          replaceExisting: true,
-        );
-        if (widget.activityFeedController != null) {
-          await widget.activityFeedController!.recordDiff(
-            previous: previous,
-            incoming: saved,
-            settings: widget.settingsController.settings,
-            dispatchSystemNotification: true,
-          );
-        }
-        await NotificationService.syncTournamentReminders(
-          tournament: saved,
-          settings: widget.settingsController.settings,
-        );
+        final synced = await _cloudSync.pushTournament(pending);
+        await widget.repository.save(synced);
         anyChanged = true;
       } catch (_) {
-        // Offline or unreachable — keep local snapshot silently.
+        // Still offline or unreachable — keep pending flag.
+      }
+    }
+
+    final onlineSynced = _tournaments
+        .where((t) => t.cloudSync.onlineSyncEnabled && !t.cloudSync.pendingCloudSync)
+        .toList();
+    if (onlineSynced.isNotEmpty) {
+      for (final previous in onlineSynced) {
+        try {
+          final remote = await _cloudSync.fetchByShareCode(previous.shareCode);
+          if (remote == null) continue;
+          final changed = TournamentEngine.hasSnapshotDifference(previous, remote);
+          if (!changed && !remote.updatedAt.isAfter(previous.updatedAt)) {
+            continue;
+          }
+
+          final Tournament saved;
+          if (previous.cloudSync.isCreator) {
+            if (!changed) continue;
+            final merged = TournamentEngine.mergeConcurrentUpdates(
+              base: previous,
+              local: previous,
+              remote: remote,
+            ).copyWith(
+              cloudSync: previous.cloudSync.copyWith(
+                hasRemotePin:
+                    previous.cloudSync.hasRemotePin || remote.cloudSync.hasRemotePin,
+                lastSyncedAt: DateTime.now(),
+              ),
+            );
+            await widget.repository.save(merged);
+            saved = merged;
+          } else {
+            saved = await widget.repository.importTournament(
+              remote,
+              replaceExisting: true,
+            );
+          }
+
+          if (widget.activityFeedController != null) {
+            await widget.activityFeedController!.recordDiff(
+              previous: previous,
+              incoming: saved,
+              settings: widget.settingsController.settings,
+              dispatchSystemNotification: !previous.cloudSync.isCreator,
+            );
+          }
+          await NotificationService.syncTournamentReminders(
+            tournament: saved,
+            settings: widget.settingsController.settings,
+          );
+          anyChanged = true;
+        } catch (_) {
+          // Offline or unreachable — keep local snapshot silently.
+        }
       }
     }
 
@@ -260,7 +309,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openTournament(Tournament t) {
-    Navigator.push(
+    Navigator.push<void>(
       context,
       MaterialPageRoute(
         builder: (_) => TournamentDetailScreen(
@@ -289,7 +338,11 @@ class _HomeScreenState extends State<HomeScreen> {
           },
         ),
       ),
-    );
+    ).then((_) {
+      if (mounted) {
+        unawaited(_syncFollowedOnlineTournaments());
+      }
+    });
   }
 
   Future<void> _showLookupByCodeDialog() async {
@@ -303,7 +356,7 @@ class _HomeScreenState extends State<HomeScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Ingresa el código identificador del torneo (ej. TF-7K4-9XM) para abrirlo o descargarlo en vivo desde la nube.',
+              'Ingresa el código identificador del torneo (ej. TF-7K4-9XM) o pega un enlace/invitación de WhatsApp para seguirlo en vivo.',
               style: TextStyle(fontSize: 13),
             ),
             const SizedBox(height: 12),
@@ -311,7 +364,7 @@ class _HomeScreenState extends State<HomeScreen> {
               textCapitalization: TextCapitalization.characters,
               onChanged: (v) => codeValue = v,
               decoration: const InputDecoration(
-                labelText: 'Código del torneo',
+                labelText: 'Código o enlace del torneo',
                 hintText: 'TF-XXX-YYY',
                 prefixIcon: Icon(Icons.tag),
               ),
@@ -324,14 +377,19 @@ class _HomeScreenState extends State<HomeScreen> {
             child: const Text('Cancelar'),
           ),
           FilledButton(
-            onPressed: () =>
-                Navigator.pop(ctx, codeValue.trim().toUpperCase()),
+            onPressed: () => Navigator.pop(ctx, codeValue),
             child: const Text('Buscar'),
           ),
         ],
       ),
     );
 
+    if (entered == null || !mounted) return;
+    await _openOrJoinByCode(entered);
+  }
+
+  Future<void> _openOrJoinByCode(String rawInput) async {
+    final entered = FileIntentService.extractShareCode(rawInput);
     if (entered == null || entered.isEmpty || !mounted) return;
 
     Tournament? localMatch;
@@ -402,8 +460,8 @@ class _HomeScreenState extends State<HomeScreen> {
         title: Text('Código $entered'),
         content: Text(
           _cloudSync.isAvailable
-              ? 'No encontramos ningún torneo publicado online con el código $entered.\n\nVerifica que el organizador lo haya publicado en la pestaña Compartir → Sincronización Online, o pídele el archivo .torneo.'
-              : 'No se encontró en este dispositivo y el servicio online no está disponible sin conexión.\n\nPídele al creador que te envíe el archivo .torneo o lo comparta por LAN.',
+              ? 'No encontramos ningún torneo publicado online con el código $entered.\n\nVerifica que el organizador esté en línea o tenga activada la sincronización online, o pídele una copia offline (.torneo).'
+              : 'No se encontró en este dispositivo y el servicio online no está disponible sin conexión.\n\nPídele al creador una copia offline (.torneo) o verlo por servidor LAN.',
         ),
         actions: [
           FilledButton(
@@ -637,15 +695,21 @@ class _HomeScreenState extends State<HomeScreen> {
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 22),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 10,
+              runSpacing: 10,
               children: [
                 FilledButton.icon(
                   onPressed: _createTournament,
                   icon: const Icon(Icons.add),
                   label: Text(l10n.createTournament),
                 ),
-                const SizedBox(width: 10),
+                FilledButton.tonalIcon(
+                  onPressed: _showLookupByCodeDialog,
+                  icon: const Icon(Icons.qr_code_2),
+                  label: Text(l10n.lookupByCode),
+                ),
                 OutlinedButton.icon(
                   onPressed: _importTorneo,
                   icon: const Icon(Icons.file_open_outlined),
@@ -660,6 +724,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildTournamentCard(Tournament t) {
+    final l10n = AppLocalizations.of(context);
     final champ = TournamentEngine.detectChampion(t);
     final accent = t.sport.accentColor;
 
@@ -751,20 +816,34 @@ class _HomeScreenState extends State<HomeScreen> {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.green.withValues(alpha: 0.16),
+                              color: (t.cloudSync.isCreator &&
+                                          t.cloudSync.pendingCloudSync
+                                      ? Colors.orange
+                                      : Colors.green)
+                                  .withValues(alpha: 0.16),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: const Text(
-                              'LIVE',
+                            child: Text(
+                              t.cloudSync.isCreator &&
+                                      t.cloudSync.pendingCloudSync
+                                  ? 'PEND.'
+                                  : 'LIVE',
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w800,
-                                color: Colors.green,
+                                color: t.cloudSync.isCreator &&
+                                        t.cloudSync.pendingCloudSync
+                                    ? Colors.orange
+                                    : Colors.green,
                               ),
                             ),
                           ),
                         Text(
-                          t.cloudSync.isCreator ? 'Creador' : 'Seguidor',
+                          !t.cloudSync.isCreator
+                              ? l10n.roleFollower
+                              : (t.cloudSync.syncMode == 'online_organizer_pin'
+                                  ? 'Admin (PIN)'
+                                  : l10n.roleCreator),
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
